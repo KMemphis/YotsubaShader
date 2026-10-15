@@ -1,4 +1,41 @@
-﻿using System;
+﻿#region MIT License - Copyright (c) 2026 Memphis Yomael
+/*
+╔════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                    ║
+║  ███╗   ███╗██╗████████╗    ██╗     ██╗ ██████╗███████╗███╗   ██╗███████╗███████╗  ║
+║  ████╗ ████║██║╚══██╔══╝    ██║     ██║██╔════╝██╔════╝████╗  ██║██╔════╝██╔════╝  ║
+║  ██╔████╔██║██║   ██║       ██║     ██║██║     █████╗  ██╔██╗ ██║███████╗█████╗    ║
+║  ██║╚██╔╝██║██║   ██║       ██║     ██║██║     ██╔══╝  ██║╚██╗██║╚════██║██╔══╝    ║
+║  ██║ ╚═╝ ██║██║   ██║       ███████╗██║╚██████╗███████╗██║ ╚████║███████║███████╗  ║
+║  ╚═╝     ╚═╝╚═╝   ╚═╝       ╚══════╝╚═╝ ╚═════╝╚══════╝╚═╝  ╚═══╝╚══════╝╚══════╝  ║
+║                                                                                    ║
+╠════════════════════════════════════════════════════════════════════════════════════╣
+║  Copyright (c) 2026 Memphis Yomael                                                 ║
+╠════════════════════════════════════════════════════════════════════════════════════╣
+║                                                                                    ║
+║  Permission is hereby granted, free of charge, to any person obtaining a copy      ║
+║  of this software and associated documentation files (the "Software"), to deal     ║
+║  in the Software without restriction, including without limitation the rights      ║
+║  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell         ║
+║  copies of the Software, and to permit persons to whom the Software is             ║
+║  furnished to do so, subject to the following conditions:                          ║
+║                                                                                    ║
+║  The above copyright notice and this permission notice shall be included           ║
+║  in all copies or substantial portions of the Software.                            ║
+║                                                                                    ║
+║  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR        ║
+║  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,          ║
+║  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE       ║
+║  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER            ║
+║  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,     ║
+║  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE     ║
+║  SOFTWARE.                                                                         ║
+║                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════╝
+*/
+#endregion
+
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -15,28 +52,28 @@ namespace YotsubaShader.Generator;
 /// oficial de Khronos (<c>spirv.core.grammar.json</c>), que el proyecto consumidor declara
 /// como <c>AdditionalFiles</c>.
 /// </summary>
-// Nombre completo: dentro del namespace YotsubaShader.Compiler.Generator, "Generator" podría confundirse con él.
+// Nombre completo: dentro del namespace YotsubaShader.Compiler.SpirV.Generator, "Generator" podría confundirse con él.
 [global::Microsoft.CodeAnalysis.Generator(LanguageNames.CSharp)]
 public sealed class SpirVOpTableGenerator : IIncrementalGenerator
 {
     private const string GrammarFileName = "spirv.core.grammar.json";
-    private const string TableNamespace = "YotsubaShader.Compiler";
-    private const string TypesNamespace = "YotsubaShader.Compiler.YS_Types";
+    private const string TableNamespace = "YotsubaShader.Compiler.SpirV";
+    private const string TypesNamespace = "YotsubaShader.Compiler.SpirV.YS_Types";
 
     private static readonly DiagnosticDescriptor MissingGrammar = new(
         "YSG0001", "Falta la gramática SPIR-V",
         "No se encontró '" + GrammarFileName + "' entre los AdditionalFiles; SpirVOpTable no se generará",
-        "YotsubaShader.Compiler.Generator", DiagnosticSeverity.Warning, isEnabledByDefault: true);
+        "YotsubaShader.Compiler.SpirV.Generator", DiagnosticSeverity.Warning, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor InvalidGrammar = new(
         "YSG0002", "Gramática SPIR-V inválida",
         "No se pudo procesar '{0}': {1}",
-        "YotsubaShader.Compiler.Generator", DiagnosticSeverity.Error, isEnabledByDefault: true);
+        "YotsubaShader.Compiler.SpirV.Generator", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor DuplicateGrammar = new(
         "YSG0003", "Gramática SPIR-V duplicada",
         "Hay {0} archivos '" + GrammarFileName + "' en AdditionalFiles; deja solo uno",
-        "YotsubaShader.Compiler.Generator", DiagnosticSeverity.Error, isEnabledByDefault: true);
+        "YotsubaShader.Compiler.SpirV.Generator", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -292,7 +329,7 @@ public sealed class SpirVOpTableGenerator : IIncrementalGenerator
     {
         private const string Header =
             "// <auto-generated/>\n" +
-            "// Generado por YotsubaShader.Compiler.Generator a partir de spirv.core.grammar.json (Khronos, licencia MIT).\n" +
+            "// Generado por YotsubaShader.Compiler.SpirV.Generator a partir de spirv.core.grammar.json (Khronos, licencia MIT).\n" +
             "// No edites este archivo: modifica el JSON o el generador.\n" +
             "#nullable enable\n";
 
