@@ -337,6 +337,16 @@ public partial class IRToSpirvModule
                             $"%{shaderFunction.HumanName}_{storage.Kind}_{storage.HumanName}")));
 
             module.AddLine(SpirVOpTable.OpEntryPoint, [.. parameters]);
+
+        }
+        
+        
+        foreach (var shaderFunction in shader.Functions)
+        {
+            if(shaderFunction.Stage == Stage.None) continue;
+            
+            string functionId = GetFunctionId(shaderFunction);
+
             if (shaderFunction.Stage == Stage.Fragment)
             {
                 module.AddLine(SpirVOpTable.OpExecutionMode,
@@ -376,6 +386,54 @@ public partial class IRToSpirvModule
         
     }
 
+    private static void BuildDebugNames(
+        SpirVModule module,
+        Shader shader)
+    {
+        foreach (Storage resource in shader.GlobalResources)
+        {
+            module.Name(
+                BuildIrTypes.GlobalVariableId(resource),
+                resource.HumanName);
+        }
+
+        foreach (Function function in shader.Functions)
+        {
+            if (function.Stage == Stage.None)
+                continue;
+
+            module.Name(
+                GetFunctionId(function),
+                function.HumanName);
+
+            foreach (Storage storage in function.Inputs.Concat(function.Outputs))
+            {
+                string variableId = BuildIrTypes.InterfaceVariableId(
+                    function,
+                    storage);
+
+                module.Name(variableId, storage.HumanName);
+
+                if (storage is not CustomStruct structure)
+                    continue;
+
+                string structId = SpirVTableTypesIds.StructID(
+                    structure,
+                    function.Stage);
+
+                module.Name(structId, structure.TypeName);
+
+                for (int index = 0; index < structure.Properties.Count; index++)
+                {
+                    module.MemberName(
+                        structId,
+                        index,
+                        structure.Properties[index].HumanName);
+                }
+            }
+        }
+    }
+    
     private void BuildRequiredConstants(SpirVModule module, Shader shader)
     {
         foreach (var shaderFunction in shader.Functions)
@@ -484,6 +542,7 @@ public partial class IRToSpirvModule
             string functionId = GetFunctionId(shaderFunction);
             string labelId = $"%label_{shaderFunction.HumanName}";
 
+            module.BeginFunction();
             module.AddResultLine(
                 functionId,
                 SpirVOpTable.OpFunction,
@@ -502,10 +561,33 @@ public partial class IRToSpirvModule
             FunctionBodyEmitter emitter = new FunctionBodyEmitter(module, pointers);
             emitter.EmitStatements(shaderFunction.Body, shaderFunction);
             
+            if (!EndsInReturn(shaderFunction.Body))
+            {
+                module.AddLine(SpirVOpTable.OpReturn);
+            }
+
             module.AddLine(SpirVOpTable.OpFunctionEnd);
+            
+            module.EndFunction();
         }
     }
 
+    private static bool EndsInReturn(IReadOnlyList<Statement> statements)
+    {
+        return statements.Count > 0 &&
+               EndsInReturn(statements[^1]);
+    }
+
+    private static bool EndsInReturn(Statement statement)
+    {
+        return statement switch
+        {
+            Return => true,
+            Block block => EndsInReturn(block.Statements),
+            _ => false
+        };
+    }
+    
     private static string GetFunctionId(Function function)
     {
         return $"%fn_{function.HumanName}";
@@ -538,6 +620,11 @@ public partial class IRToSpirvModule
                 {
                     string structId = SpirVTableTypesIds.StructID(structure, shaderFunction.Stage);
 
+                    module.AddLine(
+                        SpirVOpTable.OpDecorate,
+                        SpirVModuleHelpers.Id(structId),
+                        SpirVInstructionParameter.Enumerant(SpirVDecoration.Block));
+                    
                     for (int memberIndex = 0; memberIndex < structure.Properties.Count; memberIndex++)
                     {
                         DecorateMember(module, structId, memberIndex, structure.Properties[memberIndex].Slot);
@@ -635,12 +722,16 @@ public partial class IRToSpirvModule
                 return 16 + vertexSemantic.Index;
             case VertexUsage.Binormal:
                 return 32 + vertexSemantic.Index;
+            case VertexUsage.Position:
+                return vertexSemantic.Index;
             default:
                 throw new NotSupportedException(
                     $"El semántico '{vertexSemantic.Usage}{vertexSemantic.Index}' aún no tiene una Location SPIR-V.");
         }
     }
     
+    
+
     private static SpirVBuiltIn ToSpirVBuiltIn(BuiltIn builtIn) =>
         builtIn switch
         {
