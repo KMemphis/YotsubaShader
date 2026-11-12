@@ -1,48 +1,47 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
 #include <metal_stdlib>
 #include <simd/simd.h>
 
 using namespace metal;
 
-struct VS_Input
+struct VS_Output
 {
-    float2 Position;
+    float4 Position;
     float4 Color;
-};
-
-struct FS_Input
-{
-    float4 Color;
-};
-
-struct _25
-{
-    float4 _m0;
-    float4 _m1;
 };
 
 struct VS_out
 {
-    float4 _return_Color [[user(locn8)]];
+    float4 _return_Color [[user(locn0)]];
     float4 gl_Position [[position]];
 };
 
 struct VS_in
 {
-    float2 _input_Position [[attribute(0)]];
-    float4 _input_Color [[attribute(1)]];
+    float2 input_Position [[attribute(0)]];
+    float4 input_Color [[attribute(1)]];
 };
+
+static inline __attribute__((always_inline))
+float4 NewVector4(float x, float y, float z)
+{
+    float4 _this;
+    _this.x = x;
+    _this.y = y;
+    _this.z = z;
+    _this.w = float(1);
+    return _this;
+}
 
 vertex VS_out VS(VS_in in [[stage_in]])
 {
     VS_out out = {};
-    VS_Input _input = {};
-    _input.Position = in._input_Position;
-    _input.Color = in._input_Color;
-    _25 _output;
-    _output._m0 = float4(_input.Position.x, _input.Position.y, 0.0, 1.0);
-    _output._m1 = _input.Color;
-    _return = VS_Output{ _output._m0, _output._m1 };
-    out._return_Color = _return.Color;
+    VS_Output _output;
+    _output.Position = NewVector4(in.input_Position.x, in.input_Position.y, 2.0);
+    _output.Color = in.input_Color;
+    out.gl_Position = _output.Position;
+    out._return_Color = _output.Color;
     return out;
 }
 

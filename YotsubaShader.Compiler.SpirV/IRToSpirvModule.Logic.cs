@@ -215,6 +215,27 @@ public partial class IRToSpirvModule
             case UnaryExpression unary:
                 AddCapabilityForExpression(unary.Operand, emittedCapabilities);
                 break;
+            case NumericConversion conversion:
+                // El operando puede pedir una capacidad por sí mismo, y el tipo de destino también.
+                AddCapabilityForExpression(conversion.Operand, emittedCapabilities);
+                if (conversion.TargetType == ScalarType.Float64)
+                {
+                    AddCapability(SpirVCapability.Float64, emittedCapabilities);
+                }
+                break;
+            case FunctionCallExpression call:
+                foreach (Expression argument in call.Arguments)
+                {
+                    AddCapabilityForExpression(argument, emittedCapabilities);
+                }
+                break;
+            case StorageArrayElementReference arrayElement:
+                AddCapabilityForExpression(arrayElement.ArrayReference, emittedCapabilities);
+                AddCapabilityForExpression(arrayElement.Index, emittedCapabilities);
+                break;
+            case StorageStructPropertyReference property:
+                AddCapabilityForExpression(property.Reference, emittedCapabilities);
+                break;
             case SequenceExpression sequence:
                 foreach (Statement statement in sequence.Prelude)
                 {
@@ -348,6 +369,11 @@ public partial class IRToSpirvModule
                     .SelectMany(storage =>
                         BuildIrTypes.InterfaceVariables(shaderFunction, storage))
                     .Select(leaf => SpirVModuleHelpers.Id(leaf.VariableId)));
+            
+            // Desde SPIR-V 1.4 el interface lista todas las variables globales que usa el entry point.
+            parameters.AddRange(
+                shader.GlobalResources
+                    .Select(resource => SpirVModuleHelpers.Id(BuildIrTypes.GlobalVariableId(resource))));
             
             module.AddLine(SpirVOpTable.OpEntryPoint, [.. parameters]);
 
@@ -504,6 +530,17 @@ public partial class IRToSpirvModule
                 break;
             case NumericConversion conversion:
                 DeclareExpressionConstants(module, conversion.Operand, stage);
+
+                // El tipo del resultado se usa en la instrucción de conversión aunque nada más lo declare.
+                module.DeclareType(conversion.TargetType switch
+                {
+                    ScalarType.Int32 => typeof(int),
+                    ScalarType.UInt32 => typeof(uint),
+                    ScalarType.Float32 => typeof(float),
+                    ScalarType.Float64 => typeof(double),
+                    _ => throw new NotSupportedException(
+                        $"Target type '{conversion.TargetType}' is not supported.")
+                });
                 break;
             case VectorExpression vectorExpression:
                 foreach (var vectorExpressionValue in vectorExpression.Values)
@@ -525,6 +562,8 @@ public partial class IRToSpirvModule
                             nullId,
                             SpirVOpTable.OpConstantNull,
                             SpirVModuleHelpers.Id(structTypeId));
+
+                        module.Name(nullId, $"{structure.StructType.TypeName}_Null");
                     }
 
                     break;
@@ -549,6 +588,10 @@ public partial class IRToSpirvModule
             case StorageArrayElementReference arrayElement:
                 DeclareExpressionConstants(module, arrayElement.ArrayReference, stage);
                 DeclareExpressionConstants(module, arrayElement.Index, stage);
+                break;
+            case StorageStructPropertyReference property:
+                // a[1].V: el índice de `a[1]` también necesita su constante.
+                DeclareExpressionConstants(module, property.Reference, stage);
                 break;
             case SequenceExpression sequence:
                 foreach (Statement statement in sequence.Prelude)
@@ -731,7 +774,8 @@ public partial class IRToSpirvModule
                         // Un fragment shader que devuelve un valor sin anotar escribe en el render target 0.
                         if (shaderFunction.Stage == Stage.Fragment &&
                             storage.Kind == StorageKind.Output &&
-                            storage is not CustomStruct)
+                            storage is not 
+                                CustomStruct)
                         {
                             DecorateVariable(module, variableId, new LocationSlot(0));
                         }
@@ -775,17 +819,18 @@ public partial class IRToSpirvModule
                     SpirVInstructionParameter.Enumerant(SpirVDecoration.BuiltIn),
                     SpirVInstructionParameter.Enumerant(ToSpirVBuiltIn(builtInSlot.BuiltIn)));
                 break;
-            case LocationSlot locationSlot:
+            case LocationSlot locationSlot:        
                 module.AddLine(SpirVOpTable.OpDecorate,
                     SpirVModuleHelpers.Id(variableId),
                     SpirVInstructionParameter.Enumerant(SpirVDecoration.Location),
                     new(locationSlot.Location.ToString(), SpirVInstructionType.UIntValue));
                 break;
-            case VertexSlot vertexSlot:
+
+            case VertexSlot vertexSlot:          
                 module.AddLine(SpirVOpTable.OpDecorate,
                     SpirVModuleHelpers.Id(variableId),
                     SpirVInstructionParameter.Enumerant(SpirVDecoration.Location),
-                    new(ResolveVertexLocation(vertexSlot.Semantic).ToString(), SpirVInstructionType.UIntValue));
+                    new(_interfaceLocations[variableId].ToString(), SpirVInstructionType.UIntValue));
 
                 module.AddLine(SpirVOpTable.OpDecorateString,
                     SpirVModuleHelpers.Id(variableId),
@@ -794,85 +839,7 @@ public partial class IRToSpirvModule
                 break;
         }
     }
-
-    private void DecorateMember(SpirVModule module, string structId, int memberIndex, InterfaceSlot? slot)
-    {
-
-        if (slot is null) return;
-        switch (slot)
-        {
-            case BuiltInSlot builtInSlot:
-                module.AddLine(SpirVOpTable.OpMemberDecorate,
-                    SpirVModuleHelpers.Id(structId),
-                    new(memberIndex.ToString(),SpirVInstructionType.UIntValue),
-                    SpirVInstructionParameter.Enumerant(SpirVDecoration.BuiltIn),
-                    SpirVInstructionParameter.Enumerant(ToSpirVBuiltIn(builtInSlot.BuiltIn)));
-                break;
-            case LocationSlot locationSlot:
-                module.AddLine(SpirVOpTable.OpMemberDecorate,
-                    SpirVModuleHelpers.Id(structId),
-                    new(memberIndex.ToString(), SpirVInstructionType.UIntValue),
-                    SpirVInstructionParameter.Enumerant(SpirVDecoration.Location),
-                    new(locationSlot.Location.ToString(), SpirVInstructionType.UIntValue));
-                break;
-            case VertexSlot vertexSlot:
-            {
-                int location = ResolveVertexLocation(vertexSlot.Semantic);
-                string semantic = ToHlslSemantic(vertexSlot.Semantic);
-
-                module.AddLine(
-                    SpirVOpTable.OpMemberDecorate,
-                    SpirVModuleHelpers.Id(structId),
-                    new(
-                        memberIndex.ToString(),
-                        SpirVInstructionType.UIntValue),
-                    SpirVInstructionParameter.Enumerant(
-                        SpirVDecoration.Location),
-                    new(
-                        location.ToString(),
-                        SpirVInstructionType.UIntValue));
-
-                module.AddLine(
-                    SpirVOpTable.OpMemberDecorateString,
-                    SpirVModuleHelpers.Id(structId),
-                    new(
-                        memberIndex.ToString(),
-                        SpirVInstructionType.UIntValue),
-                    SpirVInstructionParameter.Enumerant(
-                        SpirVDecoration.UserSemantic),
-                    new(
-                        semantic,
-                        SpirVInstructionType.StringLiteral));
-
-                break;
-            }
-        }
-    }
-
-    private int ResolveVertexLocation(VertexSemantic vertexSemantic)
-    {
-        switch (vertexSemantic.Usage)
-        {
-            case VertexUsage.TextureCoordinate:
-                return vertexSemantic.Index;
-            case VertexUsage.Color:
-                return 8 + vertexSemantic.Index;
-            case VertexUsage.Normal:
-                return 16 + vertexSemantic.Index;
-            case VertexUsage.Tangent:
-                return 16 + vertexSemantic.Index;
-            case VertexUsage.Binormal:
-                return 32 + vertexSemantic.Index;
-            case VertexUsage.Position:
-                return vertexSemantic.Index;
-            default:
-                throw new NotSupportedException(
-                    $"El semántico '{vertexSemantic.Usage}{vertexSemantic.Index}' aún no tiene una Location SPIR-V.");
-        }
-    }
     
-    
-
     private static SpirVBuiltIn ToSpirVBuiltIn(BuiltIn builtIn) =>
         builtIn switch
         {

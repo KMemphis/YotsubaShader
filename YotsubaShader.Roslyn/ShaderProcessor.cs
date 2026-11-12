@@ -78,10 +78,13 @@ using YotsubaShader.Concepts.Fragment;
 using YotsubaShader.Concepts.Vertex;
 using YotsubaShader.IR.Intermediate;
 using YotsubaShader.IR.Intermediate.FunctionBody;
+using YotsubaShader.IR.Intermediate.FunctionBody.Expressions.AssignmentTargets;
 using YotsubaShader.IR.Intermediate.FunctionBody.Expressions.Literals;
+using YotsubaShader.IR.Intermediate.FunctionBody.Statements;
 using YotsubaShader.IR.Intermediate.Slot;
 using YotsubaShader.IR.Intermediate.Slot.Types;
 using YotsubaShader.IR.Intermediate.Types;
+using YotsubaShader.Language.Exceptions;
 using YotsubaShader.Language.Native.Types;
 using YotsubaShader.Language.Native.Types.Texture;
 using YotsubaShader.Language.Native.Types.Vector;
@@ -148,7 +151,7 @@ public class ShaderProcessor
             PendingFunctionsInfos = new List<FunctionsInfo>();
             foreach (var shaderInfoEntryPoint in shaderInfo.Functions)
             {
-                ProcessShaderFunction(compilation, shaderInfoEntryPoint, functions, PendingFunctionsInfos);
+                ProcessShaderFunction(compilation, shaderInfoEntryPoint, functions, PendingFunctionsInfos, globals);
             }
 
             for (int index = 0;
@@ -156,12 +159,12 @@ public class ShaderProcessor
                  index++)
             {
                 var functionInfo = PendingFunctionsInfos[index];
-
                 ProcessShaderFunction(
                     compilation,
                     functionInfo,
                     functions,
-                    PendingFunctionsInfos);
+                    PendingFunctionsInfos,
+                    globals);
             }
 
             var shader = new Shader(functions, globals.Values.ToArray());
@@ -171,16 +174,15 @@ public class ShaderProcessor
         return shaders;
     }
 
-    internal static void ProcessShaderFunction(Compilation compilation, FunctionsInfo shaderInfoEntryPoint, List<Function> shaderFunction, List<FunctionsInfo> extraMethods)
+    private static void ProcessShaderFunction(Compilation compilation, FunctionsInfo shaderInfoEntryPoint, List<Function> shaderFunction, List<FunctionsInfo> extraMethods, Dictionary<ISymbol, Storage> globals)
     {
-        
         if (!functionIds.TryGetValue(shaderInfoEntryPoint.Method, out var functionId))
         {
             functionId = new FunctionId((uint)functionIds.Count);
             functionIds[shaderInfoEntryPoint.Method] = functionId;
         }
         
-        var processor = new StatementOperationProcessor();
+        var processor = new StatementOperationProcessor(){ Globals = globals};
         IRStage stage = shaderInfoEntryPoint.Stage switch
         {
             LanguageStage.Compute  => IRStage.Compute,
@@ -213,19 +215,35 @@ public class ShaderProcessor
         }
                 
 
-        if (shaderInfoEntryPoint.Method.ReturnType.SpecialType != SpecialType.System_Void)
+        bool isConstructor = shaderInfoEntryPoint.Method.MethodKind == MethodKind.Constructor;
+        Storage? self = null;
+        
+        if (shaderInfoEntryPoint.ReturnType.SpecialType != SpecialType.System_Void)
         {
             Storage? returnType = ProcessReturn(shaderInfoEntryPoint, compilation, stage);
-            if(returnType is not null) outputs.Add(shaderInfoEntryPoint.ReturnType, returnType);
+            if (returnType is not null) outputs.Add(shaderInfoEntryPoint.ReturnType, returnType);
         }
+        
+        if (isConstructor)
+        {
+            self = GetStorage(shaderInfoEntryPoint.ReturnType, "this", null, StorageKind.Local, compilation, stage);
+            processor.ThisStorage = self;
+            Expression? zero = self is CustomStruct cs ? new CustomStructExpression(cs, []) : null;
+            bodyFunc.Add(new VariableDeclaration(self, zero));        }
                 
         var syntax = shaderInfoEntryPoint.Method.DeclaringSyntaxReferences[0].GetSyntax();
         var semanticModel = compilation.GetSemanticModel(syntax.SyntaxTree);
 
         var operations = semanticModel.GetOperation(syntax);
 
-        if (operations is IMethodBodyOperation body)
+        
+        if (operations is IMethodBodyBaseOperation body)
         {
+            
+            if (body is IConstructorBodyOperation { Initializer: not null })
+                throw new NotSupportedException(
+                    $"El constructor '{shaderInfoEntryPoint.Method.ToDisplayString()}' usa ': this(...)' o ': base(...)', que aún no se soporta.");
+            
             var blockOperations = body.BlockBody ?? body.ExpressionBody ?? throw new NotImplementedException();
             var span = blockOperations.Operations.AsSpan();
             foreach (var op in span)
@@ -234,6 +252,9 @@ public class ShaderProcessor
                 if (statement is null) continue;
                 bodyFunc.Add(statement);
             }
+            
+            if (isConstructor)
+                bodyFunc.Add(new Return(new StorageReference(self!)));
         }
 
         FunctionExtraParams? extraParams = GetStageExtraParams(shaderInfoEntryPoint.Method, stage);
@@ -294,6 +315,24 @@ public class ShaderProcessor
         return GetStorage(parameterInfo.Symbol, null, slot, compilation, stage);
     }
 
+    /// <summary>
+    /// El valor por defecto de un parámetro con su tipo real. Roslyn lo entrega ya con el tipo del parámetro
+    /// (un <c>uint</c> llega como <c>uint</c>), así que no se reinterpreta a través de otro tipo.
+    /// </summary>
+    private static T? DefaultValueOf<T>(IParameterSymbol? parameter) where T : struct
+    {
+        if (parameter is not { HasExplicitDefaultValue: true })
+        {
+            return null;
+        }
+
+        return parameter.ExplicitDefaultValue is T value
+            ? value
+            : throw new NotSupportedException(
+                $"The default value of parameter '{parameter.Name}' " +
+                $"({parameter.ExplicitDefaultValue ?? "null"}) is not a valid {parameter.Type.ToDisplayString()}.");
+    }
+
     internal static Storage GetStorage(ISymbol symbol, Storage? storage, InterfaceSlot? slot, Compilation compilation, IRStage stage, bool isLocal = false)
     {
         ITypeSymbol? type = symbol switch
@@ -323,8 +362,8 @@ public class ShaderProcessor
                 {
                     Bits = 32,
                     Signed = true,
-                    InitialValue = parameter is { HasExplicitDefaultValue: true }
-                        ? new IntLiteral(((int)parameter.ExplicitDefaultValue!).ToString(), true)
+                    InitialValue = DefaultValueOf<int>(parameter) is { } defaultInt
+                        ? new IntLiteral(defaultInt.ToString(CultureInfo.InvariantCulture), true)
                         : null
                 };
                 break;
@@ -333,32 +372,32 @@ public class ShaderProcessor
                 {
                     Bits = 32,
                     Signed = false,
-                    InitialValue = parameter is { HasExplicitDefaultValue: true }
-                        ? new IntLiteral(((int)parameter.ExplicitDefaultValue!).ToString(), false)
+                    InitialValue = DefaultValueOf<uint>(parameter) is { } defaultUInt
+                        ? new IntLiteral(defaultUInt.ToString(CultureInfo.InvariantCulture), false)
                         : null
                 };
                 break;
             case SpecialType.System_Double:
                 storage = new Double(symbol.Name, storageKind, slot)
                 {
-                    InitialValue = parameter is { HasExplicitDefaultValue: true }
-                        ? new DoubleLiteral((double)parameter.ExplicitDefaultValue!)
+                    InitialValue = DefaultValueOf<double>(parameter) is { } defaultDouble
+                        ? new DoubleLiteral(defaultDouble)
                         : null
                 };
                 break;
             case SpecialType.System_Single:
                 storage = new Float(symbol.Name, storageKind, slot)
                 {
-                    InitialValue = parameter is { HasExplicitDefaultValue: true }
-                        ? new FloatLiteral((float)parameter.ExplicitDefaultValue!)
+                    InitialValue = DefaultValueOf<float>(parameter) is { } defaultFloat
+                        ? new FloatLiteral(defaultFloat)
                         : null
                 };
                 break;
             case SpecialType.System_Boolean:
                 storage = new Bool(symbol.Name, storageKind, slot)
                 {
-                    InitialValue = parameter is { HasExplicitDefaultValue: true }
-                        ? new BoolLiteral((bool)parameter.ExplicitDefaultValue!)
+                    InitialValue = DefaultValueOf<bool>(parameter) is { } defaultBool
+                        ? new BoolLiteral(defaultBool)
                         : null
                 };
                 break;
@@ -406,8 +445,12 @@ public class ShaderProcessor
                     }
 
                     string value = GetComponentInitialValue(memberInfo, compilation);
-                    components.Add((int)memberAttributes.ConstructorArguments[0].Value!, value);
+
+
+                    AddVectorComponent(components, type, memberInfo, (int)memberAttributes.ConstructorArguments[0].Value!, value);
                 }
+
+                ValidateVectorComponents(components, type);
 
                 VectorComponentsType vectorComponentsType = componentsType?.SpecialType switch
                 {
@@ -451,7 +494,8 @@ public class ShaderProcessor
                 {
                     ComponentsDefaultValues = [.. components.Select(x => ComponentValueToExpression(x.Value))],
                     ComponentsType = vectorComponentsType,
-                    ComponentsLength = components.Count
+                    ComponentsLength = components.Count,
+                    ComponentNames = GetVectorComponentNames(type)
                 };
 
                 storage = vector;
@@ -626,21 +670,71 @@ public class ShaderProcessor
         return storage;
     }
 
+    /// <summary>Los nombres de los componentes de un vector, ordenados por el índice de [VectorComponent].</summary>
+    internal static IReadOnlyList<string> GetVectorComponentNames(ITypeSymbol vectorType)
+    {
+        var names = new SortedDictionary<int, string>();
+
+        foreach (ISymbol member in vectorType.GetMembers())
+        {
+            if (member.IsStatic || member.IsImplicitlyDeclared) continue;
+            if (member is not (IFieldSymbol or IPropertySymbol { IsIndexer: false })) continue;
+
+            AttributeData? attribute = member.GetAttributes().FirstOrDefault(x =>
+                x.AttributeClass?.ToDisplayString() == typeof(VectorComponentAttribute).FullName);
+
+            if (attribute is not null)
+            {
+                names[(int)attribute.ConstructorArguments[0].Value!] = member.Name;
+            }
+        }
+
+        return [.. names.Values];
+    }
+
+    /// <summary>Registra un componente de vector; el índice no puede ser negativo ni repetirse.</summary>
+    internal static void AddVectorComponent(
+        Dictionary<int, string> components, ITypeSymbol vectorType, ISymbol member, int index, string value)
+    {
+        if (index < 0)
+            throw new InvalidVectorComponentIndexException(vectorType.Name, member.Name, index,
+                "el índice no puede ser negativo");
+
+        if (!components.TryAdd(index, value))
+            throw new InvalidVectorComponentIndexException(vectorType.Name, member.Name, index,
+                "el índice ya lo usa otro componente");
+    }
+
+    /// <summary>Un vector tiene entre 2 y 4 componentes con índices contiguos desde 0.</summary>
+    internal static void ValidateVectorComponents(Dictionary<int, string> components, ITypeSymbol vectorType)
+    {
+        if (components.Count is < 2 or > 4)
+            throw new InvalidVectorComponentIndexException(vectorType.Name, null, null,
+                $"un vector necesita entre 2 y 4 componentes y tiene {components.Count}");
+
+        for (int i = 0; i < components.Count; i++)
+        {
+            if (!components.ContainsKey(i))
+                throw new InvalidVectorComponentIndexException(vectorType.Name, null, i,
+                    $"falta el componente {i}: los índices deben ser contiguos desde 0");
+        }
+    }
+    
     private static Storage? ProcessReturn(
         FunctionsInfo functions,
         Compilation compilation,
         IRStage stage)
     {
         IMethodSymbol method = functions.Method;
-
-        if (method.ReturnType.SpecialType == SpecialType.System_Void)
+        
+        if (functions.ReturnType.SpecialType == SpecialType.System_Void)
             return null;
 
         InterfaceSlot? returnSlot =
             GetAttributeData(method.GetReturnTypeAttributes(), stage);
 
         return GetStorage(
-            method.ReturnType,
+            functions.ReturnType,
             "__return",
             returnSlot,
             StorageKind.Output,
@@ -741,8 +835,10 @@ public class ShaderProcessor
                     }
 
                     string value = GetComponentInitialValue(memberInfo, compilation);
-                    components.Add((int)memberAttributes.ConstructorArguments[0].Value!, value);
+                    AddVectorComponent(components, symbol, memberInfo, (int)memberAttributes.ConstructorArguments[0].Value!, value);
                 }
+
+                ValidateVectorComponents(components, symbol);
 
                 components = components.OrderBy(x => x.Key).ToDictionary();
                 
@@ -786,7 +882,8 @@ public class ShaderProcessor
                 {
                     ComponentsDefaultValues = [.. components.Select(x => ComponentValueToExpression(x.Value))],
                     ComponentsType = vectorComponentsType,
-                    ComponentsLength = components.Count
+                    ComponentsLength = components.Count,
+                    ComponentNames = GetVectorComponentNames(symbol)
                 };
 
                 storage = vector;
@@ -1150,11 +1247,13 @@ public class ShaderProcessor
         {
             if (HasConcept<LocationAttribute>(attributeData)) 
             {
-                if (attributeData.ConstructorArguments is [{ Value: int location }])
-                {
-                    slot = new LocationSlot(location);
-                    return slot;
-                }
+                // Sin argumento (por ejemplo [SV_Target]) es la Location 0, el valor por defecto del atributo.
+                int location = attributeData.ConstructorArguments is [{ Value: int explicitLocation }]
+                    ? explicitLocation
+                    : 0;
+
+                slot = new LocationSlot(location);
+                return slot;
             }
             else if (HasConcept<UserSemanticAttribute>(attributeData))
             {
@@ -1168,7 +1267,8 @@ public class ShaderProcessor
                     "NORMAL" => VertexUsage.Normal,
                     "TANGENT" => VertexUsage.Tangent,
                     "BINORMAL" => VertexUsage.Binormal,
-                     _ => VertexUsage.Position
+                    _ => throw new NotSupportedException(
+                        $"Semántica '{attributeData.AttributeClass?.Name}' no soportada.")
                 };
 
                 slot = new VertexSlot(new VertexSemantic(usage, index));
@@ -1189,6 +1289,10 @@ public class ShaderProcessor
                     {
                         builtIn = BuiltIn.FragCoord;
                     }
+                }
+                else if (HasConcept<FrontFacingFlag>(attributeData))
+                {
+                    builtIn = BuiltIn.FrontFacing;
                 }
                 else if (
                     HasConcept<VertexIndex>(attributeData))
@@ -1243,21 +1347,50 @@ public class ShaderProcessor
         Dictionary<ISymbol, Storage> inputs,
         Compilation compilation)
     {
-        foreach (var member in shaderType.GetMembers()
-                     .OfType<IFieldSymbol>())
+        foreach (ISymbol member in shaderType.GetMembers())
         {
-            if(member.IsStatic || member.IsImplicitlyDeclared) continue;
+            if (member.IsStatic || member.IsImplicitlyDeclared) continue;
+            if (member is not (IFieldSymbol or IPropertySymbol)) continue;
 
             StorageKind kind = GetStorageKind(member, compilation);
-            
-            if(kind is not (StorageKind.Texture or StorageKind.Sampler)) continue;
+
+            bool isBuffer = kind is StorageKind.Uniform or StorageKind.StorageBuffer;
+
+            if (member is IPropertySymbol)
+            {
+                if (isBuffer)
+                {
+                    throw new NotSupportedException(
+                        $"The {kind} resource '{member.Name}' is declared as a property. " +
+                        "Declare it as a field.");
+                }
+
+                continue;
+            }
+
+            if (kind is not (StorageKind.Texture or StorageKind.Sampler or
+                StorageKind.Uniform or StorageKind.StorageBuffer)) continue;
 
             InterfaceSlot? slot = GetAttributeData(member.GetAttributes(), Stage.None);
+
+            if (isBuffer && slot is not DescriptorSlot)
+            {
+                throw new NotSupportedException(
+                    $"The {kind} resource '{member.Name}' has no descriptor binding. " +
+                    "Give it a set and a binding, for example [DescriptorSet(0)] [Binding(0)].");
+            }
+
+            if (isBuffer && ((IFieldSymbol)member).Type.TypeKind != TypeKind.Struct)
+            {
+                throw new NotSupportedException(
+                    $"The {kind} resource '{member.Name}' has type " +
+                    $"'{((IFieldSymbol)member).Type.ToDisplayString()}'. Only scalars, vectors and structs are supported.");
+            }
+
             Storage resource = GetStorage(member, null, slot, compilation, Stage.None);
-            inputs.TryAdd(member,resource);
+            inputs.TryAdd(member, resource);
         }
     }
-    
     private static bool TryGetConceptArgument(
         AttributeData attribute,
         string conceptKey,
