@@ -13,20 +13,28 @@ export type InstalledPlugin = { id: string; version: string | null };
 export const getInstalledPlugins = async (): Promise<InstalledPlugin[]> => (await fetch(url('plugins'))).json();
 export const getLicense = async (): Promise<string> => (await fetch(url('license'))).text();
 
-export async function startInstall(ids: string[], home: string): Promise<string | null> {
-  const r = await fetch(url('install'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, home }) });
+export async function startInstall(ids: string[], home: string, repair = false): Promise<string | null> {
+  const r = await fetch(url('install'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, home, repair }) });
   return r.ok ? null : await r.text();
 }
 
 export function watchInstall(onEvent: (e: InstallEvent) => void): () => void {
   const es = new EventSource(url('install/events'));
+  let finished = false;
   es.onmessage = (m) => {
     const e: InstallEvent = JSON.parse(m.data);
+    if (e.type === 'done') { finished = true; es.close(); }
     onEvent(e);
-    if (e.type === 'done') es.close();
   };
-  es.onerror = () => es.close();
-  return () => es.close();
+  // If the stream drops before the installer says it is done, report it: otherwise the screen would wait for ever.
+  es.onerror = () => {
+    es.close();
+    if (finished) return;
+    finished = true;
+    onEvent({ type: 'step-fail', step: null, message: 'Lost the connection to the installer. Close and reopen the Hub, then try again.' });
+    onEvent({ type: 'done', step: null, message: 'failed' });
+  };
+  return () => { finished = true; es.close(); };
 }
 
 // ---- Forum ----

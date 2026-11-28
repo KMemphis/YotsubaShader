@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { refreshSetup } from './setupState.svelte';
   import { getState, getInstalledPlugins, startInstall, watchInstall, type Component, type Env, type InstalledPlugin } from './api';
 
   let plugins = $state<Component[]>([]);
@@ -7,6 +8,7 @@
   let installed = $state<InstalledPlugin[]>([]);
   let busy = $state<string | null>(null);
   let error = $state<string | null>(null);
+  let progress = $state('');
   let copied = $state('');
   let tab = $state<Record<string, 'install' | 'add' | 'compile'>>({});
 
@@ -52,12 +54,13 @@
 
   async function run(ids: string[]) {
     if (!env) return;
-    error = null; busy = ids.length === 1 ? ids[0] : 'all';
+    error = null; progress = 'Starting…'; busy = ids.length === 1 ? ids[0] : 'all';
     const problem = await startInstall(ids, env.defaultHome);
     if (problem) { error = problem; busy = null; return; }
     const stop = watchInstall(async (e) => {
       if (e.type === 'step-fail' && e.message) error = e.message;
-      if (e.type === 'done') { stop(); busy = null; await load(); }
+      if (e.type === 'log' && e.message && !e.message.startsWith('$')) progress = e.message.trim();
+      if (e.type === 'done') { stop(); busy = null; await load(); void refreshSetup(); }
     });
   }
 
@@ -134,6 +137,7 @@
           {:else if st === 'outdated'}Update {p.name}
           {:else}✓ Up to date{/if}
         </button>
+        {#if busy === p.id || busy === 'all'}<p class="prog">{progress}</p>{/if}
       </article>
     {/each}
   </section>
@@ -244,5 +248,6 @@
 
   .primary { border: 0; border-radius: 99px; padding: 8px 18px; font: inherit; font-size: 13px; font-weight: 600; background: #ff9f0a; color: #1c1c1e; cursor: pointer; }
   .primary:disabled { opacity: .55; }
+  .prog { margin: 8px 2px 0; font-size: 12px; color: var(--muted, #8e8e93); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .err { color: #ff453a; font-size: 13px; white-space: pre-wrap; max-width: 1100px; }
 </style>

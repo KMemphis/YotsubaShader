@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { refresh as refreshUpdates } from './updateState.svelte';
+  import { refreshSetup } from './setupState.svelte';
   import { getState, getLicense, startInstall, watchInstall, type Component, type Env, type InstallEvent } from './api';
 
   const steps = ['Welcome', 'License', 'Components', 'Location', 'Summary', 'Installing', 'Finish'] as const;
@@ -114,7 +115,7 @@
         <div class="page">
           {#if step === 0}
             <h1>Welcome to Yotsuba Shader Hub</h1>
-            <p class="lead">This sets up the compiler and the engine plugins you choose. You can run it again at any time to add or update components.</p>
+            <p class="lead">This sets up the compiler and the engine plugins you choose. Once it is installed, this section becomes Update and Repair.</p>
             {#if env}
               <ul class="checks">
                 <li class:bad={!env.dotnetPath}>{env.dotnetPath ? `.NET SDK ${env.sdks.at(-1) ?? ''}` : '.NET SDK not found'}</li>
@@ -193,7 +194,7 @@
     <footer>
       <button class="ghost" disabled={step === 0 || step === 5 || (step === 6 && result === 'ok')} onclick={() => (step = step === 6 ? 4 : step - 1)}>Back</button>
       {#if step === 6}
-        <button class="primary" onclick={() => (step = 0)}>{result === 'ok' ? 'Done' : 'Start over'}</button>
+        <button class="primary" onclick={() => (result === 'ok' ? refreshSetup() : (step = 0))}>{result === 'ok' ? 'Done' : 'Start over'}</button>
       {:else}
         <button class="primary" disabled={!canNext || step === 5 || (step === 0 && !env?.dotnetPath)} onclick={next}>{step === 4 ? 'Install' : 'Continue'}</button>
       {/if}
