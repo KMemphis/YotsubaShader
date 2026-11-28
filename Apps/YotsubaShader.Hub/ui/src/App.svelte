@@ -6,8 +6,9 @@
   import ShaderLab from './lib/ShaderLab.svelte';
   import Plugins from './lib/Plugins.svelte';
   import Mcp from './lib/Mcp.svelte';
+  import Maintain from './lib/Maintain.svelte';
   import { onMount } from 'svelte';
-  import { getState } from './lib/api';
+  import { setup, refreshSetup, isInstalled, needsUpdate } from './lib/setupState.svelte';
   import { updates, refresh, dismiss, bannerVisible } from './lib/updateState.svelte';
   type View = 'home' | 'docs' | 'plugins' | 'mcp' | 'forum' | 'news' | 'install';
 
@@ -21,8 +22,10 @@
     { id: 'mcp', label: 'MCP' },
     { id: 'forum', label: 'Forum' },
     { id: 'news', label: "What's new" },
-    { id: 'install', label: 'Install' },
   ];
+
+  // One entry for the compiler's life cycle: Install the first time, then Update when something is newer, otherwise Repair.
+  const setupLabel = $derived(!isInstalled() ? 'Install' : needsUpdate() ? 'Update' : 'Repair');
 
   let view = $state<View>('home');
 
@@ -34,7 +37,7 @@
   // The Hub checks GitHub on its own every few hours; the UI just re-reads that answer.
   onMount(() => {
     // First run: without the compiler nothing in the Hub can build a shader, so start at the installer.
-    getState().then((s) => { if (!s.env.cliVersion && view === 'home' && !lab) view = 'install'; }).catch(() => {});
+    refreshSetup().then(() => { if (setup.loaded && !isInstalled() && view === 'home' && !lab) view = 'install'; });
     refresh();
     const t = setInterval(refresh, 10 * 60 * 1000);
     return () => clearInterval(t);
@@ -49,6 +52,11 @@
         {it.label}{#if it.id === 'news' && updates.status?.hubUpdateAvailable}<i class="dot" aria-label="Update available"></i>{/if}
       </button>
     {/each}
+    {#if setup.loaded}
+      <button class:active={view === 'install'} onclick={() => go('install')}>
+        {setupLabel}{#if setupLabel === 'Update'}<i class="dot" aria-label="Update available"></i>{/if}
+      </button>
+    {/if}
   </nav>
 
   <main>
@@ -70,7 +78,7 @@
     {:else if view === 'forum'}
       <Forum />
     {:else if view === 'install'}
-      <Wizard />
+      {#if isInstalled()}<Maintain />{:else}<Wizard />{/if}
     {:else}
       {#if lab}
         {#key lab.id}<ShaderLab shader={lab} back={() => (lab = null)} />{/key}

@@ -52,7 +52,7 @@ internal static class Api
         api.MapPost("/install", (InstallRequest r) =>
             string.IsNullOrWhiteSpace(r.Home) || !Path.IsPathRooted(r.Home)
                 ? Results.BadRequest("home must be an absolute path")
-                : job.TryStart(r.Ids, r.Home) ? Results.Accepted() : Results.Conflict("An installation is already running."));
+                : job.TryStart(r.Ids, r.Home, r.Repair) ? Results.Accepted() : Results.Conflict("An installation is already running."));
 
         api.MapGet("/install/events", async (HttpContext ctx) =>
         {
@@ -71,5 +71,5 @@ internal static class Api
         });
     }
 
-    internal sealed record InstallRequest(string[] Ids, string Home);
+    internal sealed record InstallRequest(string[] Ids, string Home, bool Repair = false);
 }

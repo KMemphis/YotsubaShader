@@ -145,6 +145,13 @@
 
 <svelte:window onclick={() => { menu = null; confirming = null; }} />
 {#if copied}<div class="toast">Copied {copied}</div>{/if}
+{#if session?.mode === 'local'}
+  <div class="offline">
+    <h1>The forum is not connected yet</h1>
+    <p>Posts and replies live in the community's Discord server, so there is nothing to show until the Hub is connected to it.</p>
+    {#if info?.notice && info.notice !== 'The forum is not connected yet.'}<p class="why">{info.notice}</p>{/if}
+  </div>
+{:else}
 <div class="forum">
   <div class="list">
     <header>
@@ -286,8 +293,13 @@
     {/if}
   </div>
 </div>
+{/if}
 
 <style>
+  .offline { display: grid; place-content: center; justify-items: center; text-align: center; gap: 10px; padding: 40px; }
+  .offline h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+  .offline p { margin: 0; max-width: 460px; line-height: 1.5; color: var(--muted, #8e8e93); }
+  .offline .why { color: var(--text); background: color-mix(in srgb, #ff9f0a 14%, transparent); padding: 10px 14px; border-radius: 10px; font-size: 13.5px; }
   .forum { display: grid; grid-template-columns: 360px 1fr; height: 100%; }
   .list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); padding-top: 38px; }
   header { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; }

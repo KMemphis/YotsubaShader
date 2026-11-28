@@ -8,8 +8,8 @@ namespace YotsubaShader.Hub.Forum;
 internal sealed record SessionInfo(string Mode, bool SignedIn, Author? User, bool SigningIn, string? SignInUrl, string? SignInCode);
 
 /// <summary>
-/// Which forum the Hub shows and who the user is in it. Without a community server configured (YOTSUBA_COMMUNITY_URL)
-/// it is the offline preview. With one, posting needs a Discord sign-in done in the system browser.
+/// Which forum the Hub shows and who the user is in it. Without a community server configured (YOTSUBA_COMMUNITY_URL, or community-url.txt in the Hub's data folder)
+/// the forum is shown as not connected (no sample data). With one, posting needs a Discord sign-in done in the system browser.
 /// </summary>
 internal sealed class ForumSession
 {
@@ -26,19 +26,26 @@ internal sealed class ForumSession
     private ForumSession(Uri? backend)
     {
         _backend = backend;
-        Source = backend is null ? new InMemoryForum() : _remote = new RemoteForumSource(backend, () => _token);
+        Source = backend is null ? new UnavailableForum() : _remote = new RemoteForumSource(backend, () => _token);
         if (backend is not null) _token = LoadToken();
     }
 
     public static ForumSession Create()
     {
+        // The environment variable wins; a file in the Hub's data folder does the same for an app opened from the Dock or
+        // Finder, which does not inherit variables from a terminal.
         var raw = Environment.GetEnvironmentVariable("YOTSUBA_COMMUNITY_URL");
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            try { raw = File.ReadAllText(Path.Combine(HubData.Dir, "community-url.txt")).Trim(); }
+            catch (IOException) { raw = null; }
+        }
         if (string.IsNullOrWhiteSpace(raw)) return new ForumSession(null);
         // The token and the login id travel to this server: it must be https, or plain http on this machine for development.
         if (!Uri.TryCreate(raw.TrimEnd('/') + "/", UriKind.Absolute, out var uri)
             || !(uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)))
-            // A GUI app that dies at start tells the user nothing: show the sample forum and say why in it.
-            return new ForumSession(null) { ConfigProblem = "YOTSUBA_COMMUNITY_URL must be an https URL (or http://localhost for development), so the sample forum is shown." };
+            // A GUI app that dies at start tells the user nothing: show the forum as not connected and say why in it.
+            return new ForumSession(null) { ConfigProblem = "YOTSUBA_COMMUNITY_URL must be an https URL (or http://localhost for development), so the forum is not connected." };
         return new ForumSession(uri);
     }
 
@@ -51,7 +58,7 @@ internal sealed class ForumSession
     /// <summary>The identity writes are made as; null when sign-in is needed first.</summary>
     public async Task<Author?> UserAsync(CancellationToken ct = default)
     {
-        if (!Remote) return InMemoryForum.Me;
+        if (!Remote) return null;
         if (_token is null) return null;
         if (_user is not null) return _user;
         try { return _user = await _remote!.MeAsync(ct); }
