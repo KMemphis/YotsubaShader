@@ -37,9 +37,6 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
 
             Directory.CreateDirectory(OutputDirectory);
             string jsonName = Path.GetFileName(JsonFile);
-            Write("Math.g.cs", ClassFile(data, "Math", jsonName, known));
-            Write("Intrinsic.g.cs", ClassFile(data, "Intrinsic", jsonName, known));
-            Write("Placeholders.g.cs", PlaceholdersFile(data, jsonName));
 
             // Constructores y operadores de los vectores de Types/ (structs [Vector] declarados partial).
             // Lo mismo para las matrices [Matrix] de float, double o half.
@@ -47,6 +44,14 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
             string typesDir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(JsonFile)), "Types");
             List<Vec> vectors = ReadVectors(typesDir, language == "WGSL");
             List<Mat> matrices = ReadMatrices(typesDir, vectors);
+
+            // Los cuerpos de CPU de Math e Intrinsic dependen de esos vectores y matrices.
+            var cpu = new CpuBodies(data, vectors, ReadMatrices(typesDir, vectors, true));
+            Write("Math.g.cs", ClassFile(data, "Math", jsonName, known, cpu));
+            Write("Intrinsic.g.cs", ClassFile(data, "Intrinsic", jsonName, known, cpu));
+            Write("CpuHelpers.g.cs", HelpersFile(Str(data, "namespace"), jsonName));
+            Write("CpuCoverage.txt", CoverageReport(language, cpu));
+            Write("Placeholders.g.cs", PlaceholdersFile(data, jsonName));
             Write("Vectors.g.cs", VectorsFile(vectors, language, jsonName));
             Write("Matrices.g.cs", MatricesFile(matrices, vectors, language, jsonName));
             Write("Constructors.g.cs", ConstructorsFile(vectors, matrices, language, Str(data, "namespace"), jsonName));
@@ -149,7 +154,7 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
     }
 
     // ---------------------------------------------------------------- un método
-    static void Method(List<string> lines, Dictionary<string, object> overload, HashSet<string> known)
+    static void Method(List<string> lines, Dictionary<string, object> overload, HashSet<string> known, string klass, CpuBodies cpu)
     {
         const string I = "        ";
         string intrinsic = Str(overload, "intrinsic");
@@ -173,12 +178,28 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
                   "(" + string.Join(", ", parameters) + ")");
         foreach (string tp in typeParams) lines.Add(I + "    where " + tp + " : unmanaged");
         lines.Add(I + "{");
-        lines.Add(I + "    throw new InvalidOperationException();");
+        List<string> body = cpu.Body(klass, overload);
+        if (body == null)
+            lines.Add(I + "    throw new NotSupportedException(\"" + Str(overload, "name") + " is only available in shader code.\");");
+        else
+            foreach (string statement in body) lines.Add(I + "    " + statement);
         lines.Add(I + "}");
     }
 
     // ---------------------------------------------------------------- Math.g.cs / Intrinsic.g.cs
-    static string ClassFile(Dictionary<string, object> data, string klass, string jsonName, HashSet<string> known)
+    static string CoverageReport(string language, CpuBodies cpu)
+    {
+        var lines = new List<string>
+        {
+            language + ": " + cpu.Implemented + " of " + cpu.Total + " methods have a CPU body; the rest throw NotSupportedException.",
+            "",
+        };
+        lines.AddRange(cpu.Missing);
+        lines.Add("");
+        return string.Join("\n", lines);
+    }
+
+    static string ClassFile(Dictionary<string, object> data, string klass, string jsonName, HashSet<string> known, CpuBodies cpu)
     {
         var lines = new List<string> { string.Format(Header, jsonName).TrimEnd() };
         lines.AddRange(Usings(data));
@@ -219,7 +240,7 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
             foreach (Dictionary<string, object> ov in overloads)
             {
                 lines.Add("");
-                Method(lines, ov, known);
+                Method(lines, ov, known, klass, cpu);
             }
             lines.Add("");
             lines.Add("        #endregion");
@@ -699,7 +720,7 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
 
     static readonly string[] MatrixComponents = { "float", "double", "System.Half" };
 
-    static List<Mat> ReadMatrices(string typesDir, List<Vec> vectors)
+    static List<Mat> ReadMatrices(string typesDir, List<Vec> vectors, bool anyComponent = false)
     {
         var result = new List<Mat>();
         if (!Directory.Exists(typesDir)) return result;
@@ -708,7 +729,9 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
         {
             string text = File.ReadAllText(file);
             Match ns = Regex.Match(text, @"\bnamespace\s+([\w.]+)");
-            Match type = Regex.Match(text, @"\[Matrix\]\s*public\s+partial\s+struct\s+(\w+)\s*(?:<\s*(\w+)\s*>)?");
+            // Las matrices de int, uint y bool no son partial (no llevan operadores): solo se leen para los cuerpos de CPU.
+            Match type = Regex.Match(text, (anyComponent ? @"\[Matrix\]\s*public\s+(?:partial\s+)?struct" : @"\[Matrix\]\s*public\s+partial\s+struct") +
+                                           @"\s+(\w+)\s*(?:<\s*(\w+)\s*>)?");
             if (!ns.Success || !type.Success) continue;
 
             List<Match> fields = Regex.Matches(text, @"\[MatrixColumn\((\d+)\)\]\s*public\s+(\w+)\s*(?:<\s*(\w+)\s*>)?\s+(\w+)\s*;")
@@ -726,7 +749,7 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
 
             Vec column = vectors.FirstOrDefault(v => v.Name == columnName && (v.TypeParam != null) == genericColumn);
             if (column == null || column.Size < 2 || column.Size > 4) continue;
-            if (typeParam == null && !MatrixComponents.Contains(column.Component)) continue;
+            if (!anyComponent && typeParam == null && !MatrixComponents.Contains(column.Component)) continue;
 
             var matrix = new Mat
             {
@@ -1026,6 +1049,978 @@ public class GenerateIntrinsics : Microsoft.Build.Utilities.Task
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- cuerpos para la CPU
+    //
+    // Los métodos de Math e Intrinsic son intrínsecos: el compilador de shaders mira solo el atributo y los argumentos,
+    // nunca el cuerpo. Aquí se les da un cuerpo en C# para que el mismo código también corra en la CPU (pruebas,
+    // depuración) sin lanzar una excepción. Lo que no tiene sentido en la CPU sigue lanzando NotSupportedException.
+    //
+    // El resultado se calcula componente a componente sobre los campos de los vectores (X, Y...) y de las matrices
+    // (C0.X...); la tabla Kernels dice, por valor del enum Intrinsic, cómo se calcula un componente.
+
+    /// <summary>La forma de un tipo de una firma: escalar, vector o matriz, y el tipo de sus componentes.</summary>
+    sealed class Shape
+    {
+        public string Type;       // como aparece en la firma: float3, vec3<float>
+        public char Kind;         // 'v' void, 's' escalar, 'V' vector, 'M' matriz
+        public string Elem;       // float, int, uint, double, bool o global::System.Half
+        public Vec Vec;
+        public Mat Mat;
+        public int Count { get { return Kind == 's' ? 1 : Kind == 'V' ? Vec.Size : Kind == 'M' ? Mat.Columns * Mat.Rows : 0; } }
+        public int Rows { get { return Kind == 'M' ? Mat.Rows : Kind == 'V' ? Vec.Size : 1; } }
+        public int Cols { get { return Kind == 'M' ? Mat.Columns : 1; } }
+        public bool IsFloat { get { return Elem == "float" || Elem == "double" || Elem == "global::System.Half"; } }
+        public bool IsInt { get { return Elem == "int" || Elem == "uint"; } }
+    }
+
+    /// <summary>Un parámetro ya resuelto.</summary>
+    sealed class Arg
+    {
+        public string Name;
+        public string Modifier;   // null, ref, out, in
+        public Shape Shape;
+    }
+
+    delegate string Kernel(string re, string[] a, string ae);
+
+    sealed class CpuBodies
+    {
+        readonly Dictionary<string, object> _types;
+        readonly List<Vec> _vectors;
+        readonly List<Mat> _matrices;
+        readonly string _language;
+        readonly Dictionary<string, Kernel> _kernels = new Dictionary<string, Kernel>(StringComparer.Ordinal);
+        List<string> _typeParams = new List<string>();
+
+        public int Implemented;
+        public int Total;
+        public readonly List<string> Missing = new List<string>();
+
+        public CpuBodies(Dictionary<string, object> data, List<Vec> vectors, List<Mat> matrices)
+        {
+            _types = (Dictionary<string, object>)data["types"];
+            _vectors = vectors;
+            _matrices = matrices;
+            _language = Str(data, "language") ?? "";
+            RegisterKernels();
+        }
+
+        // ------------------------------------------------------------ resolver tipos
+        static string ScalarOf(string name)
+        {
+            switch (name)
+            {
+                case "float": case "double": case "int": case "uint": case "bool": return name;
+                default: return null;
+            }
+        }
+
+        string ElemOf(string name)
+        {
+            string scalar = ScalarOf(name);
+            if (scalar != null) return scalar;
+            if (_typeParams.Contains(name)) return name; // T de un método genérico (select<T>)
+            object target;
+            if (_types.TryGetValue(name, out target) && (target as string) == "System.Half") return "global::System.Half";
+            return null;
+        }
+
+        static string ElemOfComponent(string component)
+        {
+            return component == "System.Half" ? "global::System.Half" : component;
+        }
+
+        public Shape Resolve(string type, IEnumerable<string> typeParams)
+        {
+            if (type == "void") return new Shape { Type = type, Kind = 'v' };
+            string elem = ElemOf(type);
+            if (elem != null) return new Shape { Type = type, Kind = 's', Elem = elem };
+
+            Match generic = Regex.Match(type, @"^(\w+)<(.+)>$");
+            if (generic.Success)
+            {
+                string argument = ElemOf(generic.Groups[2].Value.Trim());
+                if (argument == null) return null;
+                string open = generic.Groups[1].Value;
+                Vec vec = _vectors.FirstOrDefault(v => v.TypeParam != null && v.Name == open);
+                if (vec != null) return new Shape { Type = type, Kind = 'V', Elem = argument, Vec = vec };
+                Mat mat = _matrices.FirstOrDefault(m => m.TypeParam != null && m.Name == open);
+                if (mat != null) return new Shape { Type = type, Kind = 'M', Elem = argument, Mat = mat, Vec = mat.Column };
+                return null;
+            }
+
+            object full;
+            if (!_types.TryGetValue(type, out full) || !(full is string)) return null;
+            string name = (string)full;
+            Vec vector = _vectors.FirstOrDefault(v => v.TypeParam == null && v.Namespace + "." + v.Name == name);
+            if (vector != null) return new Shape { Type = type, Kind = 'V', Elem = ElemOfComponent(vector.Component), Vec = vector };
+            Mat matrix = _matrices.FirstOrDefault(m => m.TypeParam == null && m.Namespace + "." + m.Name == name);
+            if (matrix != null) return new Shape { Type = type, Kind = 'M', Elem = ElemOfComponent(matrix.Component), Mat = matrix, Vec = matrix.Column };
+            return null;
+        }
+
+        string ColumnType(Shape matrix)
+        {
+            return matrix.Mat.TypeParam != null ? matrix.Mat.Column.Closed(matrix.Elem) : matrix.Mat.Column.Open;
+        }
+
+        /// <summary>Los componentes de un valor, en orden de columnas: x, x.X, x.C0.X...</summary>
+        static List<string> Comps(Shape s, string e)
+        {
+            var list = new List<string>();
+            if (s.Kind == 's') list.Add(e);
+            else if (s.Kind == 'V') foreach (string f in s.Vec.Fields) list.Add(e + "." + f);
+            else if (s.Kind == 'M')
+                foreach (string c in s.Mat.Fields)
+                    foreach (string f in s.Mat.Column.Fields) list.Add(e + "." + c + "." + f);
+            return list;
+        }
+
+        /// <summary>La expresión que construye un valor de la forma <paramref name="s"/> con esos componentes.</summary>
+        string Make(Shape s, IList<string> c)
+        {
+            if (s.Kind == 's') return c[0];
+            if (s.Kind == 'V') return "new " + s.Type + "(" + string.Join(", ", c) + ")";
+            int rows = s.Mat.Rows;
+            var cols = new List<string>();
+            for (int i = 0; i < s.Mat.Columns; i++)
+                cols.Add(s.Mat.Fields[i] + " = new " + ColumnType(s) + "(" + string.Join(", ", c.Skip(i * rows).Take(rows)) + ")");
+            return "new " + s.Type + " { " + string.Join(", ", cols) + " }";
+        }
+
+        static string Cast(string re, string expression)
+        {
+            return re == "bool" ? expression : "unchecked((" + re + ")(" + expression + "))";
+        }
+
+        static string D(string x) { return "(double)" + x; }
+
+        // ------------------------------------------------------------ un método
+        /// <summary>El cuerpo (líneas) del método, o null si no se puede calcular en la CPU.</summary>
+        public List<string> Body(string klass, Dictionary<string, object> overload)
+        {
+            Total++;
+            string intrinsic = Str(overload, "intrinsic");
+            List<string> body = null;
+            try { body = intrinsic == null ? null : Build(intrinsic, overload); }
+            catch (Exception) { body = null; }
+            if (body != null) Implemented++;
+            else Missing.Add(klass + ":" + intrinsic + " " + Str(overload, "returns") + " " + Str(overload, "name") + "(" +
+                string.Join(", ", List(overload, "params").Select(p => Str((Dictionary<string, object>)p, "type"))) + ")");
+            return body;
+        }
+
+        List<string> Build(string intrinsic, Dictionary<string, object> overload)
+        {
+            List<string> texture = TextureBody(intrinsic, overload);
+            if (texture != null) return texture;
+
+            var typeParams = List(overload, "typeParams").Select(t => (string)t).ToList();
+            _typeParams = typeParams;
+            Shape ret = Resolve(Str(overload, "returns"), typeParams);
+            if (ret == null) return null;
+            var args = new List<Arg>();
+            foreach (Dictionary<string, object> p in List(overload, "params"))
+            {
+                Shape shape = Resolve(Str(p, "type"), typeParams);
+                if (shape == null) return null;
+                args.Add(new Arg { Name = Esc(Str(p, "name")), Modifier = Str(p, "modifier"), Shape = shape });
+            }
+
+            List<string> special = Special(intrinsic, ret, args);
+            if (special != null) return special;
+
+            Kernel kernel;
+            if (!_kernels.TryGetValue(intrinsic, out kernel)) return null;
+            if (ret.Kind == 'v' || args.Any(a => a.Modifier != null)) return null;
+            return Componentwise(ret, args, kernel);
+        }
+
+        // Texturas e imágenes: los tipos Texture* de las sintaxis no guardan texels (son marcadores que el compilador
+        // sustituye por el recurso real), así que en la CPU no hay nada que leer. Muestrear devuelve el valor
+        // por defecto (cero, negro transparente), consultar el tamaño devuelve 0 y escribir una imagen no hace nada.
+        // Se queda en una llamada que no falla, que es lo que necesita el mismo código para correr sin GPU.
+        static List<string> TextureBody(string intrinsic, Dictionary<string, object> overload)
+        {
+            string[] families = { "Sample", "Gather", "TexelFetch", "ImageLoad", "ImageStore", "TextureSize", "Query" };
+            if (!families.Any(f => intrinsic.StartsWith(f, StringComparison.Ordinal))) return null;
+
+            var body = new List<string>();
+            foreach (Dictionary<string, object> p in List(overload, "params"))
+                if (Str(p, "modifier") == "out") body.Add(Esc(Str(p, "name")) + " = default;");
+            if (Str(overload, "returns") != "void") body.Add("return default;");
+            return body;
+        }
+
+        List<string> Componentwise(Shape ret, List<Arg> args, Kernel kernel)
+        {
+            int n = ret.Count;
+            if (n == 0) return null;
+            var lists = new List<List<string>>();
+            foreach (Arg a in args)
+            {
+                List<string> c = Comps(a.Shape, a.Name);
+                if (c.Count != n && c.Count != 1) return null;
+                lists.Add(c);
+            }
+            string ae = args.Count > 0 ? args[0].Shape.Elem : ret.Elem;
+            var result = new List<string>();
+            for (int k = 0; k < n; k++)
+            {
+                string[] a = lists.Select(l => l.Count == 1 ? l[0] : l[k]).ToArray();
+                string e = kernel(ret.Elem, a, ae);
+                if (e == null) return null;
+                result.Add(e);
+            }
+            return new List<string> { "return " + Make(ret, result) + ";" };
+        }
+
+        // ------------------------------------------------------------ formas que no son componente a componente
+        List<string> Special(string intrinsic, Shape ret, List<Arg> args)
+        {
+            switch (intrinsic)
+            {
+                case "Dot":
+                case "Length":
+                case "LengthSquared":
+                case "Distance":
+                case "DistanceSquared":
+                {
+                    if (ret.Kind != 's' || args.Count == 0 || args.Any(a => a.Modifier != null)) return null;
+                    List<string> x = Comps(args[0].Shape, args[0].Name);
+                    List<string> y = args.Count > 1 ? Comps(args[1].Shape, args[1].Name) : null;
+                    if (y != null && y.Count != x.Count) return null;
+                    IEnumerable<string> terms = intrinsic == "Dot" ? x.Select((v, i) => D(v) + " * " + D(y[i]))
+                        : intrinsic == "Length" || intrinsic == "LengthSquared" ? x.Select(v => D(v) + " * " + D(v))
+                        : x.Select((v, i) => "(" + D(v) + " - " + D(y[i]) + ") * (" + D(v) + " - " + D(y[i]) + ")");
+                    string total = "(" + string.Join(" + ", terms) + ")";
+                    bool root = intrinsic == "Length" || intrinsic == "Distance";
+                    return new List<string> { "return " + Cast(ret.Elem, root ? "System.Math.Sqrt" + total : total) + ";" };
+                }
+                case "Normalize":
+                {
+                    if (args.Count != 1 || args[0].Shape.Kind == 'M') return null;
+                    List<string> x = Comps(args[0].Shape, args[0].Name);
+                    string len = "System.Math.Sqrt(" + string.Join(" + ", x.Select(v => D(v) + " * " + D(v))) + ")";
+                    return new List<string> { "return " + Make(ret, x.Select(v => Cast(ret.Elem, D(v) + " / " + len)).ToList()) + ";" };
+                }
+                case "Reflect":
+                {
+                    if (args.Count != 2) return null;
+                    List<string> i = Comps(args[0].Shape, args[0].Name), nrm = Comps(args[1].Shape, args[1].Name);
+                    if (i.Count != nrm.Count) return null;
+                    string dot = "(" + string.Join(" + ", i.Select((v, k) => D(v) + " * " + D(nrm[k]))) + ")";
+                    return new List<string> { "return " + Make(ret, i.Select((v, k) => Cast(ret.Elem, D(v) + " - 2.0 * " + dot + " * " + D(nrm[k]))).ToList()) + ";" };
+                }
+                case "Refract":
+                {
+                    if (args.Count != 3) return null;
+                    List<string> i = Comps(args[0].Shape, args[0].Name), nrm = Comps(args[1].Shape, args[1].Name);
+                    string eta = D(args[2].Name);
+                    if (i.Count != nrm.Count) return null;
+                    string dot = "(" + string.Join(" + ", i.Select((v, k) => D(v) + " * " + D(nrm[k]))) + ")";
+                    string kk = "(1.0 - " + eta + " * " + eta + " * (1.0 - " + dot + " * " + dot + "))";
+                    return new List<string> { "return " + Make(ret, i.Select((v, k) => Cast(ret.Elem,
+                        kk + " < 0.0 ? 0.0 : " + eta + " * " + D(v) + " - (" + eta + " * " + dot + " + System.Math.Sqrt(" + kk + ")) * " + D(nrm[k]))).ToList()) + ";" };
+                }
+                case "FaceForward":
+                {
+                    if (args.Count != 3) return null;
+                    List<string> n = Comps(args[0].Shape, args[0].Name), i = Comps(args[1].Shape, args[1].Name), r = Comps(args[2].Shape, args[2].Name);
+                    if (n.Count != i.Count || i.Count != r.Count) return null;
+                    string dot = "(" + string.Join(" + ", i.Select((v, k) => D(v) + " * " + D(r[k]))) + ")";
+                    return new List<string> { "return " + Make(ret, n.Select(v => Cast(ret.Elem, dot + " < 0.0 ? " + D(v) + " : -" + D(v))).ToList()) + ";" };
+                }
+                case "Cross":
+                {
+                    if (args.Count != 2) return null;
+                    List<string> a = Comps(args[0].Shape, args[0].Name), b = Comps(args[1].Shape, args[1].Name);
+                    if (a.Count != 3 || b.Count != 3) return null;
+                    var c = new List<string>();
+                    c.Add(Cast(ret.Elem, D(a[1]) + " * " + D(b[2]) + " - " + D(a[2]) + " * " + D(b[1])));
+                    c.Add(Cast(ret.Elem, D(a[2]) + " * " + D(b[0]) + " - " + D(a[0]) + " * " + D(b[2])));
+                    c.Add(Cast(ret.Elem, D(a[0]) + " * " + D(b[1]) + " - " + D(a[1]) + " * " + D(b[0])));
+                    return new List<string> { "return " + Make(ret, c) + ";" };
+                }
+                case "Any":
+                case "All":
+                {
+                    if (args.Count != 1 || ret.Kind != 's' || ret.Elem != "bool") return null;
+                    string glue = intrinsic == "Any" ? " || " : " && ";
+                    bool isBool = args[0].Shape.Elem == "bool";
+                    List<string> x = Comps(args[0].Shape, args[0].Name);
+                    return new List<string> { "return " + string.Join(glue, x.Select(v => isBool ? v : "(" + D(v) + " != 0.0)")) + ";" };
+                }
+                case "MultiplyExtended":
+                {
+                    // umulExtended(x, y, out msb, out lsb) en GLSL; mulhi(x, y) en MSL (solo la parte alta).
+                    bool signed32 = args.Count > 0 && args[0].Shape.Elem == "int";
+                    if (args.Count < 2 || !(args[0].Shape.Elem == "int" || args[0].Shape.Elem == "uint")) return null;
+                    string wide = signed32 ? "long" : "ulong";
+                    List<string> x = Comps(args[0].Shape, args[0].Name), y = Comps(args[1].Shape, args[1].Name);
+                    Func<int, string> product = k => "((" + wide + ")" + (x.Count == 1 ? x[0] : x[k]) + " * (" + wide + ")" + (y.Count == 1 ? y[0] : y[k]) + ")";
+                    int n = Math.Max(x.Count, y.Count);
+                    if (args.Count == 2 && ret.Count == n)
+                        return new List<string> { "return " + Make(ret, Enumerable.Range(0, n).Select(k => Cast(ret.Elem, product(k) + " >> 32")).ToList()) + ";" };
+                    if (args.Count == 4 && ret.Kind == 'v' && args[2].Modifier == "out" && args[3].Modifier == "out" &&
+                        args[2].Shape.Count == n && args[3].Shape.Count == n)
+                        return new List<string>
+                        {
+                            args[2].Name + " = " + Make(args[2].Shape, Enumerable.Range(0, n).Select(k => Cast(args[2].Shape.Elem, product(k) + " >> 32")).ToList()) + ";",
+                            args[3].Name + " = " + Make(args[3].Shape, Enumerable.Range(0, n).Select(k => Cast(args[3].Shape.Elem, product(k))).ToList()) + ";",
+                        };
+                    return null;
+                }
+                case "AddCarry":
+                case "SubtractBorrow":
+                {
+                    // uaddCarry(x, y, out carry) devuelve la suma; usubBorrow(x, y, out borrow) devuelve la resta.
+                    if (args.Count != 3 || args[2].Modifier != "out" || ret.Elem != "uint") return null;
+                    List<string> x = Comps(args[0].Shape, args[0].Name), y = Comps(args[1].Shape, args[1].Name);
+                    if (x.Count != y.Count || ret.Count != x.Count || args[2].Shape.Count != x.Count) return null;
+                    bool add = intrinsic == "AddCarry";
+                    return new List<string>
+                    {
+                        args[2].Name + " = " + Make(args[2].Shape, x.Select((v, k) => add
+                            ? "(" + v + " + " + y[k] + " < " + v + " ? 1u : 0u)"
+                            : "(" + v + " < " + y[k] + " ? 1u : 0u)").Select(v => Cast(args[2].Shape.Elem, v)).ToList()) + ";",
+                        "return " + Make(ret, x.Select((v, k) => "unchecked(" + v + (add ? " + " : " - ") + y[k] + ")").ToList()) + ";",
+                    };
+                }
+                case "Select": return SelectBody(ret, args);
+                case "MatrixMultiply": return MultiplyBody(ret, args);
+                case "Transpose": return TransposeBody(ret, args);
+                case "Determinant": return DeterminantBody(ret, args);
+                case "MatrixInverse": return InverseBody(ret, args);
+                case "OuterProduct": return OuterBody(ret, args);
+                case "SinCos": return SinCosBody(ret, args);
+                case "Modf": return ModfBody(ret, args);
+                case "Frexp": return FrexpBody(ret, args);
+                case "PackHalf2x16": return PackHalfBody(ret, args);
+                case "UnpackHalf2x16": return UnpackHalfBody(ret, args);
+                case "PackUnorm4x8": return PackBody(ret, args, 4, 8, false);
+                case "PackSnorm4x8": return PackBody(ret, args, 4, 8, true);
+                case "PackUnorm2x16": return PackBody(ret, args, 2, 16, false);
+                case "PackSnorm2x16": return PackBody(ret, args, 2, 16, true);
+                case "UnpackUnorm4x8": return UnpackBody(ret, args, 4, 8, false);
+                case "UnpackSnorm4x8": return UnpackBody(ret, args, 4, 8, true);
+                case "UnpackUnorm2x16": return UnpackBody(ret, args, 2, 16, false);
+                case "UnpackSnorm2x16": return UnpackBody(ret, args, 2, 16, true);
+            }
+            return OtherBody(intrinsic, ret, args);
+        }
+
+        // Select: el booleano es la condición. HLSL: (cond, t, f); GLSL, MSL y WGSL: (si es falso, si es cierto, cond).
+        List<string> SelectBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 3 || ret.Kind == 'v') return null;
+            int condIndex = args[0].Shape.Elem == "bool" && args[0].Name != null && args[1].Shape.Elem != "bool" ? 0 : 2;
+            Arg cond = args[condIndex];
+            Arg whenTrue = condIndex == 0 ? args[1] : args[1];
+            Arg whenFalse = condIndex == 0 ? args[2] : args[0];
+            List<string> c = Comps(cond.Shape, cond.Name), t = Comps(whenTrue.Shape, whenTrue.Name), f = Comps(whenFalse.Shape, whenFalse.Name);
+            int n = ret.Count;
+            if (t.Count != n || f.Count != n || (c.Count != n && c.Count != 1)) return null;
+            var result = new List<string>();
+            for (int k = 0; k < n; k++) result.Add((c.Count == 1 ? c[0] : c[k]) + " ? " + t[k] + " : " + f[k]);
+            return new List<string> { "return " + Make(ret, result.Select(r => "(" + r + ")").ToList()) + ";" };
+        }
+
+        // Los productos usan la notación matemática: M[fila, columna] = Cj.(fila i). En HLSL la matriz de 3 filas por 2
+        // columnas (float3x2) también guarda dos columnas de tres componentes, así que sirve la misma fórmula.
+        List<string> MultiplyBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 2) return null;
+            Shape A = args[0].Shape, B = args[1].Shape;
+            string a = args[0].Name, b = args[1].Name;
+            Func<string, string, string> mul = (x, y) => D(x) + " * " + D(y);
+            Func<IEnumerable<string>, string> add = terms => Cast(ret.Elem, string.Join(" + ", terms));
+            var result = new List<string>();
+            if (A.Kind == 's' || B.Kind == 's')
+            {
+                string s = A.Kind == 's' ? a : b;
+                foreach (string c in Comps(A.Kind == 's' ? B : A, A.Kind == 's' ? b : a)) result.Add(Cast(ret.Elem, mul(s, c)));
+            }
+            else if (A.Kind == 'V' && B.Kind == 'V')
+            {
+                if (A.Count != B.Count) return null;
+                result.Add(add(Comps(A, a).Select((x, i) => mul(x, Comps(B, b)[i]))));
+            }
+            else if (A.Kind == 'V' && B.Kind == 'M')
+            {
+                // fila * matriz: r[j] = sum_i v[i] * M[i][j]
+                if (A.Count != B.Rows) return null;
+                for (int j = 0; j < B.Cols; j++)
+                    result.Add(add(Enumerable.Range(0, B.Rows).Select(i => mul(Comps(A, a)[i], b + "." + B.Mat.Fields[j] + "." + B.Mat.Column.Fields[i]))));
+            }
+            else if (A.Kind == 'M' && B.Kind == 'V')
+            {
+                // matriz * columna: r[i] = sum_j M[i][j] * v[j]
+                if (A.Cols != B.Count) return null;
+                for (int i = 0; i < A.Rows; i++)
+                    result.Add(add(Enumerable.Range(0, A.Cols).Select(j => mul(a + "." + A.Mat.Fields[j] + "." + A.Mat.Column.Fields[i], Comps(B, b)[j]))));
+            }
+            else
+            {
+                // matriz * matriz: R[i][k] = sum_j A[i][j] * B[j][k]; el resultado va por columnas
+                if (A.Cols != B.Rows) return null;
+                for (int k = 0; k < B.Cols; k++)
+                    for (int i = 0; i < A.Rows; i++)
+                        result.Add(add(Enumerable.Range(0, A.Cols).Select(j =>
+                            mul(a + "." + A.Mat.Fields[j] + "." + A.Mat.Column.Fields[i], b + "." + B.Mat.Fields[k] + "." + B.Mat.Column.Fields[j]))));
+            }
+            if (result.Count != ret.Count) return null;
+            return new List<string> { "return " + Make(ret, result) + ";" };
+        }
+
+        List<string> TransposeBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 1 || args[0].Shape.Kind != 'M' || ret.Kind != 'M') return null;
+            Shape m = args[0].Shape;
+            if (ret.Rows != m.Cols || ret.Cols != m.Rows) return null;
+            var result = new List<string>();
+            for (int i = 0; i < m.Rows; i++)          // la columna i del resultado es la fila i de la entrada
+                for (int j = 0; j < m.Cols; j++)
+                    result.Add(args[0].Name + "." + m.Mat.Fields[j] + "." + m.Mat.Column.Fields[i]);
+            return new List<string> { "return " + Make(ret, result) + ";" };
+        }
+
+        // M[i][j] como expresión en double.
+        static string At(Shape m, string name, int i, int j)
+        {
+            return D(name + "." + m.Mat.Fields[j] + "." + m.Mat.Column.Fields[i]);
+        }
+
+        List<string> DeterminantBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 1 || args[0].Shape.Kind != 'M' || ret.Kind != 's') return null;
+            Shape m = args[0].Shape;
+            string n = args[0].Name;
+            if (m.Rows != m.Cols) return null;
+            string e;
+            if (m.Rows == 2) e = At(m, n, 0, 0) + " * " + At(m, n, 1, 1) + " - " + At(m, n, 0, 1) + " * " + At(m, n, 1, 0);
+            else if (m.Rows == 3) e = Det3(m, n, new[] { 0, 1, 2 }, new[] { 0, 1, 2 });
+            else if (m.Rows == 4)
+            {
+                var terms = new List<string>();
+                for (int j = 0; j < 4; j++)
+                {
+                    int[] cols = Enumerable.Range(0, 4).Where(c => c != j).ToArray();
+                    terms.Add((j % 2 == 0 ? "+" : "-") + " " + At(m, n, 0, j) + " * (" + Det3(m, n, new[] { 1, 2, 3 }, cols) + ")");
+                }
+                e = string.Join(" ", terms);
+            }
+            else return null;
+            return new List<string> { "return " + Cast(ret.Elem, e) + ";" };
+        }
+
+        static string Det3(Shape m, string n, int[] r, int[] c)
+        {
+            Func<int, int, string> x = (i, j) => At(m, n, r[i], c[j]);
+            return x(0, 0) + " * (" + x(1, 1) + " * " + x(2, 2) + " - " + x(1, 2) + " * " + x(2, 1) + ") - " +
+                   x(0, 1) + " * (" + x(1, 0) + " * " + x(2, 2) + " - " + x(1, 2) + " * " + x(2, 0) + ") + " +
+                   x(0, 2) + " * (" + x(1, 0) + " * " + x(2, 1) + " - " + x(1, 1) + " * " + x(2, 0) + ")";
+        }
+
+        // Inversa por cofactores: inv[i][j] = cofactor(j, i) / det.
+        List<string> InverseBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 1 || args[0].Shape.Kind != 'M' || ret.Kind != 'M') return null;
+            Shape m = args[0].Shape;
+            string n = args[0].Name;
+            int size = m.Rows;
+            if (m.Rows != m.Cols || size < 2 || size > 4) return null;
+            string det = Det(m, n, size, Enumerable.Range(0, size).ToArray(), Enumerable.Range(0, size).ToArray());
+            var result = new List<string>();
+            for (int j = 0; j < size; j++)            // columna j del resultado
+                for (int i = 0; i < size; i++)        // fila i
+                {
+                    // inv[i][j] = (-1)^(i+j) * minor(j, i) / det
+                    int[] rows = Enumerable.Range(0, size).Where(r => r != j).ToArray();
+                    int[] cols = Enumerable.Range(0, size).Where(c => c != i).ToArray();
+                    string minor = Det(m, n, size - 1, rows, cols);
+                    result.Add(Cast(ret.Elem, ((i + j) % 2 == 0 ? "" : "-") + "(" + minor + ") / (" + det + ")"));
+                }
+            return new List<string> { "return " + Make(ret, result) + ";" };
+        }
+
+        // Determinante del menor formado por las filas r y las columnas c (tamaño k).
+        static string Det(Shape m, string n, int k, int[] r, int[] c)
+        {
+            if (k == 1) return At(m, n, r[0], c[0]);
+            if (k == 2) return At(m, n, r[0], c[0]) + " * " + At(m, n, r[1], c[1]) + " - " + At(m, n, r[0], c[1]) + " * " + At(m, n, r[1], c[0]);
+            if (k == 3) return Det3(m, n, r, c);
+            var terms = new List<string>();
+            for (int j = 0; j < 4; j++)
+                terms.Add((j % 2 == 0 ? "+" : "-") + " " + At(m, n, r[0], c[j]) + " * (" +
+                          Det3(m, n, new[] { r[1], r[2], r[3] }, c.Where((v, idx) => idx != j).ToArray()) + ")");
+            return string.Join(" ", terms);
+        }
+
+        List<string> OuterBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 2 || ret.Kind != 'M') return null;
+            List<string> c = Comps(args[0].Shape, args[0].Name), r = Comps(args[1].Shape, args[1].Name);
+            if (ret.Rows != c.Count || ret.Cols != r.Count) return null;
+            var result = new List<string>();
+            foreach (string col in r) foreach (string row in c) result.Add(Cast(ret.Elem, D(row) + " * " + D(col)));
+            return new List<string> { "return " + Make(ret, result) + ";" };
+        }
+
+        // sincos(x, out s, out c)
+        List<string> SinCosBody(Shape ret, List<Arg> args)
+        {
+            // MSL: float sincos(x, out cosval) devuelve el seno.
+            if (ret.Kind != 'v' && args.Count == 2 && args[1].Modifier == "out" && ret.Count == args[0].Shape.Count && args[1].Shape.Count == ret.Count)
+            {
+                List<string> v = Comps(args[0].Shape, args[0].Name);
+                return new List<string>
+                {
+                    args[1].Name + " = " + Make(args[1].Shape, v.Select(e => Cast(args[1].Shape.Elem, "System.Math.Cos(" + D(e) + ")")).ToList()) + ";",
+                    "return " + Make(ret, v.Select(e => Cast(ret.Elem, "System.Math.Sin(" + D(e) + ")")).ToList()) + ";",
+                };
+            }
+            if (ret.Kind != 'v' || args.Count != 3 || args[1].Modifier != "out" || args[2].Modifier != "out") return null;
+            List<string> x = Comps(args[0].Shape, args[0].Name);
+            if (Comps(args[1].Shape, "q").Count != x.Count) return null;
+            return new List<string>
+            {
+                args[1].Name + " = " + Make(args[1].Shape, x.Select(v => Cast(args[1].Shape.Elem, "System.Math.Sin(" + D(v) + ")")).ToList()) + ";",
+                args[2].Name + " = " + Make(args[2].Shape, x.Select(v => Cast(args[2].Shape.Elem, "System.Math.Cos(" + D(v) + ")")).ToList()) + ";",
+            };
+        }
+
+        // modf(x, out ip): devuelve la parte fraccionaria y deja la entera en ip.
+        List<string> ModfBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 2 || args[1].Modifier != "out" || ret.Kind == 'v') return null;
+            List<string> x = Comps(args[0].Shape, args[0].Name);
+            if (x.Count != ret.Count || Comps(args[1].Shape, "q").Count != x.Count) return null;
+            return new List<string>
+            {
+                args[1].Name + " = " + Make(args[1].Shape, x.Select(v => Cast(args[1].Shape.Elem, "System.Math.Truncate(" + D(v) + ")")).ToList()) + ";",
+                "return " + Make(ret, x.Select(v => Cast(ret.Elem, D(v) + " - System.Math.Truncate(" + D(v) + ")")).ToList()) + ";",
+            };
+        }
+
+        // frexp(x, out exp): mantisa en [0.5, 1) y exponente entero.
+        List<string> FrexpBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 2 || args[1].Modifier != "out" || ret.Kind == 'v') return null;
+            List<string> x = Comps(args[0].Shape, args[0].Name);
+            if (x.Count != ret.Count || Comps(args[1].Shape, "q").Count != x.Count) return null;
+            var lines = new List<string>();
+            var mantissa = new List<string>();
+            var exponent = new List<string>();
+            for (int k = 0; k < x.Count; k++)
+            {
+                lines.Add("double m" + k + " = CpuHelpers.Frexp(" + D(x[k]) + ", out int e" + k + ");");
+                mantissa.Add(Cast(ret.Elem, "m" + k));
+                exponent.Add(Cast(args[1].Shape.Elem, "e" + k));
+            }
+            lines.Add(args[1].Name + " = " + Make(args[1].Shape, exponent) + ";");
+            lines.Add("return " + Make(ret, mantissa) + ";");
+            return lines;
+        }
+
+        List<string> PackHalfBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 1) return null;
+            List<string> x = Comps(args[0].Shape, args[0].Name);
+            if (ret.Count == x.Count && ret.Elem == "uint")     // HLSL f32tof16: un valor por componente
+                return new List<string> { "return " + Make(ret, x.Select(v => "CpuHelpers.HalfBits((float)" + v + ")").ToList()) + ";" };
+            if (ret.Kind == 's' && ret.Elem == "uint" && x.Count == 2)
+                return new List<string> { "return CpuHelpers.HalfBits((float)" + x[0] + ") | (CpuHelpers.HalfBits((float)" + x[1] + ") << 16);" };
+            return null;
+        }
+
+        List<string> UnpackHalfBody(Shape ret, List<Arg> args)
+        {
+            if (args.Count != 1) return null;
+            List<string> x = Comps(args[0].Shape, args[0].Name);
+            if (ret.Count == x.Count && args[0].Shape.Elem == "uint")   // HLSL f16tof32
+                return new List<string> { "return " + Make(ret, x.Select(v => Cast(ret.Elem, "CpuHelpers.HalfToFloat(" + v + ")")).ToList()) + ";" };
+            if (args[0].Shape.Kind == 's' && args[0].Shape.Elem == "uint" && ret.Count == 2)
+                return new List<string> { "return " + Make(ret, new List<string> {
+                    Cast(ret.Elem, "CpuHelpers.HalfToFloat(" + args[0].Name + " & 0xFFFFu)"),
+                    Cast(ret.Elem, "CpuHelpers.HalfToFloat(" + args[0].Name + " >> 16)") }) + ";" };
+            return null;
+        }
+
+        List<string> PackBody(Shape ret, List<Arg> args, int parts, int bits, bool signed)
+        {
+            if (args.Count != 1 || ret.Kind != 's' || ret.Elem != "uint") return null;
+            List<string> x = Comps(args[0].Shape, args[0].Name);
+            if (x.Count != parts) return null;
+            string fn = signed ? "CpuHelpers.PackSnorm" : "CpuHelpers.PackUnorm";
+            return new List<string> { "return " + string.Join(" | ", x.Select((v, i) => "(" + fn + "((float)" + v + ", " + bits + ") << " + (i * bits) + ")")) + ";" };
+        }
+
+        List<string> UnpackBody(Shape ret, List<Arg> args, int parts, int bits, bool signed)
+        {
+            if (args.Count != 1 || args[0].Shape.Kind != 's' || args[0].Shape.Elem != "uint" || ret.Count != parts) return null;
+            string fn = signed ? "CpuHelpers.UnpackSnorm" : "CpuHelpers.UnpackUnorm";
+            return new List<string> { "return " + Make(ret, Enumerable.Range(0, parts).Select(i => Cast(ret.Elem, fn + "(" + args[0].Name + ", " + (i * bits) + ", " + bits + ")")).ToList()) + ";" };
+        }
+
+        // ------------------------------------------------------------ Intrinsic: derivadas, barreras, atómicos...
+        List<string> OtherBody(string intrinsic, Shape ret, List<Arg> args)
+        {
+            // Derivadas: en la CPU no hay píxeles vecinos, así que no cambia nada de un píxel al siguiente.
+            if (intrinsic.StartsWith("Derivative", StringComparison.Ordinal) || intrinsic.StartsWith("Fwidth", StringComparison.Ordinal))
+                return new List<string> { "return default;" };
+
+            // Interpolación en otro punto del píxel: sin rasterizador, el valor del atributo es el mismo.
+            if (intrinsic.StartsWith("InterpolateAt", StringComparison.Ordinal) && args.Count > 0)
+                return new List<string> { "return " + args[0].Name + ";" };
+
+            switch (intrinsic)
+            {
+                case "Discard":
+                case "DiscardIfNegative":
+                    // Sin rasterizador no hay píxel que descartar: la llamada no hace nada.
+                    return new List<string>();
+                case "ThreadGroupBarrier":
+                    return new List<string>(); // un solo hilo: no hay con quién sincronizar
+                case "MemoryBarrierAll":
+                case "MemoryBarrierBuffer":
+                case "MemoryBarrierImage":
+                case "MemoryBarrierShared":
+                case "MemoryBarrierGroup":
+                    return new List<string> { "System.Threading.Thread.MemoryBarrier();" };
+            }
+
+            if (intrinsic.StartsWith("Atomic", StringComparison.Ordinal)) return AtomicBody(intrinsic, ret, args);
+            return null;
+        }
+
+        // Las operaciones atómicas se hacen bajo un candado común: son atómicas entre sí, que es lo que ven los hilos
+        // del shader. El primer parámetro (ref) es la memoria; el último out, si lo hay, recibe el valor anterior.
+        List<string> AtomicBody(string intrinsic, Shape ret, List<Arg> args)
+        {
+            if (args.Count == 0 || args[0].Modifier != "ref" || args[0].Shape.Kind != 's') return null;
+            string t = args[0].Shape.Elem;
+            if (t != "int" && t != "uint") return null;
+            string mem = args[0].Name;
+            Arg original = args.LastOrDefault(a => a.Modifier == "out");
+            var values = args.Skip(1).Where(a => a.Modifier == null).Select(a => a.Name).ToList();
+
+            string newValue;
+            string kind = Regex.Replace(intrinsic.Substring("Atomic".Length), "(Int|Uint)$", "");
+            switch (kind)
+            {
+                case "Add": newValue = "unchecked((" + t + ")(old + " + values[0] + "))"; break;
+                case "Sub": newValue = "unchecked((" + t + ")(old - " + values[0] + "))"; break;
+                case "Min": newValue = "(" + values[0] + " < old ? " + values[0] + " : old)"; break;
+                case "Max": newValue = "(" + values[0] + " > old ? " + values[0] + " : old)"; break;
+                case "And": newValue = "(" + t + ")(old & " + values[0] + ")"; break;
+                case "Or": newValue = "(" + t + ")(old | " + values[0] + ")"; break;
+                case "Xor": newValue = "(" + t + ")(old ^ " + values[0] + ")"; break;
+                case "Exchange": newValue = values[0]; break;
+                case "Load": newValue = "old"; break;
+                case "Store": newValue = values[0]; break;
+                case "CompareExchange":
+                    if (values.Count < 2) return null;
+                    newValue = "(old == " + values[0] + " ? " + values[1] + " : old)";
+                    break;
+                default: return null;
+            }
+
+            var lines = new List<string>
+            {
+                t + " old;",
+                "lock (CpuHelpers.AtomicLock)",
+                "{",
+                "    old = " + mem + ";",
+                "    " + mem + " = " + newValue + ";",
+                "}",
+            };
+            if (original != null) lines.Add(original.Name + " = old;");
+            if (ret.Kind == 's') lines.Add("return old;");
+            else if (ret.Kind != 'v') return null;
+            return lines;
+        }
+
+        // ------------------------------------------------------------ cómo se calcula un componente
+        // Cada núcleo recibe el tipo del resultado (re), los componentes de los argumentos (a) y su tipo (ae).
+        void RegisterKernels()
+        {
+            // Funciones de punto flotante: se calculan en double y se vuelven a convertir (sirve para float, double y half).
+            foreach (string name in new[] { "Sin", "Cos", "Tan", "Asin", "Acos", "Atan", "Sinh", "Cosh", "Tanh", "Exp", "Log", "Sqrt",
+                                            "Floor", "Ceiling", "Truncate", "Log10" })
+            {
+                string method = name;
+                _kernels[name] = (re, a, ae) => Cast(re, "System.Math." + method + "(" + D(a[0]) + ")");
+            }
+            _kernels["Atan2"] = (re, a, ae) => Cast(re, "System.Math.Atan2(" + D(a[0]) + ", " + D(a[1]) + ")");
+            _kernels["Pow"] = (re, a, ae) => Cast(re, "System.Math.Pow(" + D(a[0]) + ", " + D(a[1]) + ")");
+            _kernels["Exp2"] = (re, a, ae) => Cast(re, "System.Math.Pow(2.0, " + D(a[0]) + ")");
+            _kernels["Exp10"] = (re, a, ae) => Cast(re, "System.Math.Pow(10.0, " + D(a[0]) + ")");
+            _kernels["Log2"] = (re, a, ae) => Cast(re, "System.Math.Log(" + D(a[0]) + ", 2.0)");
+            _kernels["Asinh"] = (re, a, ae) => Cast(re, "System.Math.Log(" + D(a[0]) + " + System.Math.Sqrt(" + D(a[0]) + " * " + D(a[0]) + " + 1.0))");
+            _kernels["Acosh"] = (re, a, ae) => Cast(re, "System.Math.Log(" + D(a[0]) + " + System.Math.Sqrt(" + D(a[0]) + " * " + D(a[0]) + " - 1.0))");
+            _kernels["Atanh"] = (re, a, ae) => Cast(re, "0.5 * System.Math.Log((1.0 + " + D(a[0]) + ") / (1.0 - " + D(a[0]) + "))");
+            _kernels["SinPi"] = (re, a, ae) => Cast(re, "System.Math.Sin(System.Math.PI * " + D(a[0]) + ")");
+            _kernels["CosPi"] = (re, a, ae) => Cast(re, "System.Math.Cos(System.Math.PI * " + D(a[0]) + ")");
+            _kernels["TanPi"] = (re, a, ae) => Cast(re, "System.Math.Tan(System.Math.PI * " + D(a[0]) + ")");
+            _kernels["Radians"] = (re, a, ae) => Cast(re, D(a[0]) + " * (System.Math.PI / 180.0)");
+            _kernels["Degrees"] = (re, a, ae) => Cast(re, D(a[0]) + " * (180.0 / System.Math.PI)");
+            _kernels["InverseSqrt"] = (re, a, ae) => Cast(re, "1.0 / System.Math.Sqrt(" + D(a[0]) + ")");
+            _kernels["Reciprocal"] = (re, a, ae) => Cast(re, "1.0 / " + D(a[0]));
+            _kernels["Ldexp"] = (re, a, ae) => Cast(re, D(a[0]) + " * System.Math.Pow(2.0, " + D(a[1]) + ")");
+            // round: HLSL, GLSL y WGSL dejan el .5 en el par más cercano; MSL lo aleja de cero.
+            _kernels["Round"] = (re, a, ae) => Cast(re, "System.Math.Round(" + D(a[0]) + ", System.MidpointRounding." +
+                (_language == "MSL" ? "AwayFromZero" : "ToEven") + ")");
+            _kernels["RoundEven"] = (re, a, ae) => Cast(re, "System.Math.Round(" + D(a[0]) + ", System.MidpointRounding.ToEven)");
+            _kernels["Fract"] = (re, a, ae) => Cast(re, "CpuHelpers.Fract(" + D(a[0]) + ")");
+            _kernels["Remainder"] = (re, a, ae) => Cast(re, D(a[0]) + " % " + D(a[1]));
+            _kernels["Mod"] = (re, a, ae) => Cast(re, "CpuHelpers.Mod(" + D(a[0]) + ", " + D(a[1]) + ")");
+            _kernels["Saturate"] = (re, a, ae) => Cast(re, "CpuHelpers.Clamp(" + D(a[0]) + ", 0.0, 1.0)");
+            _kernels["Lerp"] = (re, a, ae) => Cast(re, D(a[0]) + " * (1.0 - " + D(a[2]) + ") + " + D(a[1]) + " * " + D(a[2]));
+            _kernels["Step"] = (re, a, ae) => Cast(re, D(a[1]) + " < " + D(a[0]) + " ? 0.0 : 1.0");
+            _kernels["SmoothStep"] = (re, a, ae) => Cast(re, "CpuHelpers.SmoothStep(" + D(a[0]) + ", " + D(a[1]) + ", " + D(a[2]) + ")");
+            _kernels["FusedMultiplyAdd"] = (re, a, ae) => Cast(re, D(a[0]) + " * " + D(a[1]) + " + " + D(a[2]));
+            _kernels["IsNaN"] = (re, a, ae) => "double.IsNaN(" + D(a[0]) + ")";
+            _kernels["IsInfinity"] = (re, a, ae) => "double.IsInfinity(" + D(a[0]) + ")";
+            _kernels["IsFinite"] = (re, a, ae) => "(!double.IsNaN(" + D(a[0]) + ") && !double.IsInfinity(" + D(a[0]) + "))";
+            _kernels["Sign"] = (re, a, ae) => Cast(re, D(a[0]) + " > 0.0 ? 1 : (" + D(a[0]) + " < 0.0 ? -1 : 0)");
+            _kernels["Abs"] = (re, a, ae) => ae == "int" ? "unchecked(" + a[0] + " < 0 ? -" + a[0] + " : " + a[0] + ")"
+                : ae == "uint" ? a[0] : Cast(re, "System.Math.Abs(" + D(a[0]) + ")");
+
+            // Comparaciones y elección entre dos valores: sirven para cualquier tipo numérico.
+            _kernels["Min"] = (re, a, ae) => "(" + a[0] + " < " + a[1] + " ? " + a[0] + " : " + a[1] + ")";
+            _kernels["Max"] = (re, a, ae) => "(" + a[0] + " > " + a[1] + " ? " + a[0] + " : " + a[1] + ")";
+            _kernels["Clamp"] = (re, a, ae) => "(" + a[0] + " < " + a[1] + " ? " + a[1] + " : (" + a[0] + " > " + a[2] + " ? " + a[2] + " : " + a[0] + "))";
+            _kernels["Equal"] = (re, a, ae) => "(" + a[0] + " == " + a[1] + ")";
+            _kernels["NotEqual"] = (re, a, ae) => "(" + a[0] + " != " + a[1] + ")";
+            _kernels["LessThan"] = (re, a, ae) => "(" + a[0] + " < " + a[1] + ")";
+            _kernels["LessThanEqual"] = (re, a, ae) => "(" + a[0] + " <= " + a[1] + ")";
+            _kernels["GreaterThan"] = (re, a, ae) => "(" + a[0] + " > " + a[1] + ")";
+            _kernels["GreaterThanEqual"] = (re, a, ae) => "(" + a[0] + " >= " + a[1] + ")";
+            _kernels["Not"] = (re, a, ae) => "(!" + a[0] + ")";
+            _kernels["MatrixComponentMultiply"] = (re, a, ae) => Cast(re, D(a[0]) + " * " + D(a[1]));
+
+            // Enteros y bits.
+            Func<string, string> U = x => "unchecked((uint)" + x + ")";
+            _kernels["CountOneBits"] = (re, a, ae) => Cast(re, "CpuHelpers.PopCount(" + U(a[0]) + ")");
+            _kernels["ReverseBits"] = (re, a, ae) => Cast(re, "CpuHelpers.Reverse(" + U(a[0]) + ")");
+            _kernels["CountLeadingZeros"] = (re, a, ae) => Cast(re, "CpuHelpers.Clz(" + U(a[0]) + ")");
+            _kernels["CountTrailingZeros"] = (re, a, ae) => Cast(re, "CpuHelpers.Ctz(" + U(a[0]) + ")");
+            _kernels["FindLeastSignificantBit"] = (re, a, ae) => Cast(re, "CpuHelpers.FindLsb(" + U(a[0]) + ")");
+            _kernels["FindMostSignificantBit"] = (re, a, ae) => Cast(re, ae == "int"
+                ? "CpuHelpers.FindMsb(unchecked((uint)(" + a[0] + " < 0 ? ~" + a[0] + " : " + a[0] + ")))"
+                : "CpuHelpers.FindMsb(" + a[0] + ")");
+            _kernels["ExtractBits"] = (re, a, ae) => ae == "int" ? "CpuHelpers.ExtractInt(" + a[0] + ", (int)" + a[1] + ", (int)" + a[2] + ")"
+                : "CpuHelpers.ExtractUint(" + a[0] + ", (int)" + a[1] + ", (int)" + a[2] + ")";
+            _kernels["InsertBits"] = (re, a, ae) => ae == "int"
+                ? "unchecked((int)CpuHelpers.Insert(" + U(a[0]) + ", " + U(a[1]) + ", (int)" + a[2] + ", (int)" + a[3] + "))"
+                : "CpuHelpers.Insert(" + a[0] + ", " + a[1] + ", (int)" + a[2] + ", (int)" + a[3] + ")";
+
+            // Reinterpretar los bits entre float y entero.
+            Kernel reinterpret = (re, a, ae) =>
+            {
+                if (ae == re) return a[0];
+                bool aInt = ae == "int" || ae == "uint", rInt = re == "int" || re == "uint";
+                if (aInt && rInt) return "unchecked((" + re + ")" + a[0] + ")";
+                if (ae == "float" && re == "int") return "CpuHelpers.FloatToInt(" + a[0] + ")";
+                if (ae == "float" && re == "uint") return "CpuHelpers.FloatToUint(" + a[0] + ")";
+                if (ae == "int" && re == "float") return "CpuHelpers.IntToFloat(" + a[0] + ")";
+                if (ae == "uint" && re == "float") return "CpuHelpers.UintToFloat(" + a[0] + ")";
+                return null;
+            };
+            _kernels["FloatBitsToInt"] = reinterpret;
+            _kernels["FloatBitsToUint"] = reinterpret;
+            _kernels["IntBitsToFloat"] = reinterpret;
+            _kernels["UintBitsToFloat"] = reinterpret;
+        }
+    }
+
+    // ---------------------------------------------------------------- CpuHelpers.g.cs
+    // Funciones auxiliares que usan los cuerpos de CPU. Solo usan lo que hay en netstandard2.0 (Spirv apunta a eso).
+    static string HelpersFile(string ns, string jsonName)
+    {
+        const string source = @"
+#nullable disable
+using System;
+
+namespace __NS__
+{
+    /// <summary>Apoyo de los cuerpos de CPU de los métodos intrínsecos. No forma parte de la API.</summary>
+    internal static class CpuHelpers
+    {
+        /// <summary>Candado de las operaciones atómicas: las hace atómicas entre sí.</summary>
+        internal static readonly object AtomicLock = new object();
+
+        internal static double Clamp(double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
+        internal static double Fract(double x) { return x - System.Math.Floor(x); }
+        internal static double Mod(double x, double y) { return x - y * System.Math.Floor(x / y); }
+
+        internal static double SmoothStep(double e0, double e1, double x)
+        {
+            double t = Clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+            return t * t * (3.0 - 2.0 * t);
+        }
+
+        /// <summary>Mantisa en [0,5, 1) y exponente tales que x = mantisa * 2^exponente.</summary>
+        internal static double Frexp(double x, out int exponent)
+        {
+            exponent = 0;
+            if (x == 0.0 || double.IsNaN(x) || double.IsInfinity(x)) return x;
+            long bits = BitConverter.DoubleToInt64Bits(x);
+            int e = (int)((bits >> 52) & 0x7FF);
+            if (e == 0)
+            {
+                // subnormal: se escala para que tenga exponente propio
+                x *= 18014398509481984.0; // 2^54
+                bits = BitConverter.DoubleToInt64Bits(x);
+                e = (int)((bits >> 52) & 0x7FF) - 54;
+            }
+            exponent = e - 1022;
+            bits = (bits & unchecked((long)0x800FFFFFFFFFFFFFUL)) | (1022L << 52);
+            return BitConverter.Int64BitsToDouble(bits);
+        }
+
+        internal static uint PopCount(uint v)
+        {
+            v = v - ((v >> 1) & 0x55555555u);
+            v = (v & 0x33333333u) + ((v >> 2) & 0x33333333u);
+            return (((v + (v >> 4)) & 0x0F0F0F0Fu) * 0x01010101u) >> 24;
+        }
+
+        internal static uint Reverse(uint v)
+        {
+            uint r = 0;
+            for (int i = 0; i < 32; i++) { r = (r << 1) | (v & 1u); v >>= 1; }
+            return r;
+        }
+
+        internal static uint Clz(uint v)
+        {
+            if (v == 0) return 32;
+            uint n = 0;
+            while ((v & 0x80000000u) == 0) { v <<= 1; n++; }
+            return n;
+        }
+
+        internal static uint Ctz(uint v)
+        {
+            if (v == 0) return 32;
+            uint n = 0;
+            while ((v & 1u) == 0) { v >>= 1; n++; }
+            return n;
+        }
+
+        internal static int FindLsb(uint v) { return v == 0 ? -1 : (int)Ctz(v); }
+        internal static int FindMsb(uint v) { return v == 0 ? -1 : 31 - (int)Clz(v); }
+
+        internal static int ExtractInt(int v, int offset, int bits)
+        {
+            if (bits <= 0) return 0;
+            if (offset < 0 || offset >= 32) return 0;
+            if (offset + bits > 32) bits = 32 - offset;
+            return (v << (32 - offset - bits)) >> (32 - bits);
+        }
+
+        internal static uint ExtractUint(uint v, int offset, int bits)
+        {
+            if (bits <= 0) return 0;
+            if (offset < 0 || offset >= 32) return 0;
+            if (offset + bits > 32) bits = 32 - offset;
+            uint mask = bits >= 32 ? 0xFFFFFFFFu : (1u << bits) - 1u;
+            return (v >> offset) & mask;
+        }
+
+        internal static uint Insert(uint value, uint insert, int offset, int bits)
+        {
+            if (bits <= 0) return value;
+            if (offset < 0 || offset >= 32) return value;
+            if (offset + bits > 32) bits = 32 - offset;
+            uint mask = (bits >= 32 ? 0xFFFFFFFFu : (1u << bits) - 1u) << offset;
+            return (value & ~mask) | ((insert << offset) & mask);
+        }
+
+        internal static int FloatToInt(float f) { return BitConverter.ToInt32(BitConverter.GetBytes(f), 0); }
+        internal static uint FloatToUint(float f) { return BitConverter.ToUInt32(BitConverter.GetBytes(f), 0); }
+        internal static float IntToFloat(int i) { return BitConverter.ToSingle(BitConverter.GetBytes(i), 0); }
+        internal static float UintToFloat(uint u) { return BitConverter.ToSingle(BitConverter.GetBytes(u), 0); }
+
+        /// <summary>Los 16 bits de un half (IEEE 754 binary16) redondeando al par más cercano.</summary>
+        internal static uint HalfBits(float f)
+        {
+            uint bits = FloatToUint(f);
+            uint sign = (bits >> 16) & 0x8000u;
+            int exp = (int)((bits >> 23) & 0xFFu);
+            uint mant = bits & 0x7FFFFFu;
+            if (exp == 255) return sign | 0x7C00u | (mant != 0 ? 0x200u : 0u);
+            int e = exp - 127 + 15;
+            if (e >= 31) return sign | 0x7C00u;
+            if (e <= 0)
+            {
+                if (e < -10) return sign;
+                mant |= 0x800000u;
+                int shift = 14 - e;
+                uint half = mant >> shift;
+                uint rest = mant & ((1u << shift) - 1u);
+                uint middle = 1u << (shift - 1);
+                if (rest > middle || (rest == middle && (half & 1u) != 0)) half++;
+                return sign | half;
+            }
+            uint h = ((uint)e << 10) | (mant >> 13);
+            uint r = mant & 0x1FFFu;
+            if (r > 0x1000u || (r == 0x1000u && (h & 1u) != 0)) h++;
+            return sign | h;
+        }
+
+        /// <summary>El float que representan los 16 bits de un half.</summary>
+        internal static float HalfToFloat(uint h)
+        {
+            h &= 0xFFFFu;
+            uint sign = (h & 0x8000u) << 16;
+            uint exp = (h >> 10) & 0x1Fu;
+            uint mant = h & 0x3FFu;
+            if (exp == 0)
+            {
+                if (mant == 0) return UintToFloat(sign);
+                int e = -1;
+                do { e++; mant <<= 1; } while ((mant & 0x400u) == 0);
+                mant &= 0x3FFu;
+                return UintToFloat(sign | (uint)((127 - 15 - e) << 23) | (mant << 13));
+            }
+            if (exp == 31) return UintToFloat(sign | 0x7F800000u | (mant << 13));
+            return UintToFloat(sign | ((exp + 112u) << 23) | (mant << 13));
+        }
+
+        internal static uint PackUnorm(float x, int bits)
+        {
+            double max = bits >= 32 ? 4294967295.0 : (double)((1u << bits) - 1u);
+            return (uint)System.Math.Round(Clamp(x, 0.0, 1.0) * max, MidpointRounding.ToEven);
+        }
+
+        internal static uint PackSnorm(float x, int bits)
+        {
+            double max = (double)((1u << (bits - 1)) - 1u);
+            int v = (int)System.Math.Round(Clamp(x, -1.0, 1.0) * max, MidpointRounding.ToEven);
+            return (uint)v & ((1u << bits) - 1u);
+        }
+
+        internal static double UnpackUnorm(uint v, int shift, int bits)
+        {
+            uint mask = (1u << bits) - 1u;
+            return ((v >> shift) & mask) / (double)mask;
+        }
+
+        internal static double UnpackSnorm(uint v, int shift, int bits)
+        {
+            int field = (int)((v >> shift) & ((1u << bits) - 1u));
+            int signed = (field << (32 - bits)) >> (32 - bits);
+            return System.Math.Max(signed / (double)((1u << (bits - 1)) - 1u), -1.0);
+        }
+    }
+}
+";
+        return string.Format(Header, jsonName) + source.Replace("__NS__", ns);
     }
 
     // ---------------------------------------------------------------- lector de JSON mínimo, sin dependencias

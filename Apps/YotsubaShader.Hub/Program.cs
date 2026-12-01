@@ -61,6 +61,11 @@ await app.StartAsync();
 if (args.Length >= 1 && args[0] == "--selftest")
     return await SelfTest.RunAsync(ports, content, args.ElementAtOrDefault(1), app);
 
+// WebView2 on Windows needs the window to be created and pumped on a single-threaded-apartment thread. After the `await`
+// above this code runs on a thread-pool (MTA) thread, where WebView2 never initialises and the window stays black.
+using var stop = new CancellationTokenSource();
+var uiThread = new Thread(() =>
+{
 // The UI receives the origins through the query string; it never needs anything else from the host.
 var url = $"http://127.0.0.1:{ports[0]}/?docs={ports[1]}&site={ports[2]}&t={token}";
 var window = new PhotinoWindow()
@@ -75,7 +80,6 @@ if (!OperatingSystem.IsMacOS() && Path.Combine(AppContext.BaseDirectory, Operati
     window.SetIconFile(iconFile);
 window.RegisterWindowCreatedHandler((_, _) => MacDockIcon.Set(Path.Combine(AppContext.BaseDirectory, "icon.png")));
 window.Load(url);
-using var stop = new CancellationTokenSource();
 // On macOS, UNUserNotificationCenter throws an Objective-C exception that kills the process unless the app runs from a
 // .app bundle (so not with `dotnet run`). In that case the in-app banner is the only notice.
 var nativeNotificationsSafe = !OperatingSystem.IsMacOS() || AppContext.BaseDirectory.Contains(".app/Contents/", StringComparison.Ordinal);
@@ -83,6 +87,10 @@ if (nativeNotificationsSafe)
     updates.NewRelease += r => window.SendNotification($"YotsubaShader {r.Version} is available", "Open Yotsuba Shader Hub to see what is new.");
 updates.StartBackground(stop.Token);
 window.WaitForClose();
+});
+if (OperatingSystem.IsWindows()) uiThread.SetApartmentState(ApartmentState.STA);
+uiThread.Start();
+uiThread.Join();
 stop.Cancel();
 await app.StopAsync();
 return 0;
