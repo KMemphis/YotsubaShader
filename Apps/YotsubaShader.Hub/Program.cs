@@ -63,10 +63,11 @@ app.StartAsync().GetAwaiter().GetResult();
 if (args.Length >= 1 && args[0] == "--selftest")
     return SelfTest.RunAsync(ports, content, args.ElementAtOrDefault(1), app).GetAwaiter().GetResult();
 
-// WebView2 on Windows needs the window to be created and pumped on a single-threaded-apartment thread. After the `await`
-// above this code runs on a thread-pool (MTA) thread, where WebView2 never initialises and the window stays black.
+// WebView2 on Windows needs the window to be created and pumped on a single-threaded-apartment thread, so there it gets its own.
+// macOS is the opposite: AppKit only accepts the main menu from the process main thread (macOS 27 aborts otherwise), so on macOS
+// and Linux the window is shown right here, on the main thread, and nothing above may `await` before reaching it.
 using var stop = new CancellationTokenSource();
-var uiThread = new Thread(() =>
+void ShowWindow()
 {
 // The UI receives the origins through the query string; it never needs anything else from the host.
 var url = $"http://127.0.0.1:{ports[0]}/?docs={ports[1]}&site={ports[2]}&t={token}";
@@ -89,10 +90,19 @@ if (nativeNotificationsSafe)
     updates.NewRelease += r => window.SendNotification($"YotsubaShader {r.Version} is available", "Open Yotsuba Shader Hub to see what is new.");
 updates.StartBackground(stop.Token);
 window.WaitForClose();
-});
-if (OperatingSystem.IsWindows()) uiThread.SetApartmentState(ApartmentState.STA);
-uiThread.Start();
-uiThread.Join();
+}
+
+if (OperatingSystem.IsWindows())
+{
+    var uiThread = new Thread(ShowWindow);
+    uiThread.SetApartmentState(ApartmentState.STA);
+    uiThread.Start();
+    uiThread.Join();
+}
+else
+{
+    ShowWindow();
+}
 stop.Cancel();
 app.StopAsync().GetAwaiter().GetResult();
 return 0;
