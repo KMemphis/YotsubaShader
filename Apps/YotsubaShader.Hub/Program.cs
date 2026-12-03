@@ -55,11 +55,13 @@ Serve(ports[1], content.Docs, ContentLocator.Missing("Docs", "npm run build (Web
 }));
 Serve(ports[2], content.Site, ContentLocator.Missing("Playground", "npm run build (Web)"));
 
-await app.StartAsync();
+// Photino must create its window (and, on macOS, the main menu) on the process main thread; macOS 27 aborts otherwise. A top-level
+// `await` would resume on a thread-pool thread, so everything around the window blocks instead of awaiting.
+app.StartAsync().GetAwaiter().GetResult();
 
 // `--selftest <result-file>`: verifies the bundle without opening a window, so CI can check every platform's package.
 if (args.Length >= 1 && args[0] == "--selftest")
-    return await SelfTest.RunAsync(ports, content, args.ElementAtOrDefault(1), app);
+    return SelfTest.RunAsync(ports, content, args.ElementAtOrDefault(1), app).GetAwaiter().GetResult();
 
 // The UI receives the origins through the query string; it never needs anything else from the host.
 var url = $"http://127.0.0.1:{ports[0]}/?docs={ports[1]}&site={ports[2]}&t={token}";
@@ -84,5 +86,5 @@ if (nativeNotificationsSafe)
 updates.StartBackground(stop.Token);
 window.WaitForClose();
 stop.Cancel();
-await app.StopAsync();
+app.StopAsync().GetAwaiter().GetResult();
 return 0;
