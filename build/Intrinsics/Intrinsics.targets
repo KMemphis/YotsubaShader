@@ -26,7 +26,7 @@
   <ItemGroup>
     <!-- El JSON aparece en el IDE pero no se copia a la salida. -->
     <None Update="@(_IntrinsicsJsonFile)" CopyToOutputDirectory="Never" />
-    <_IntrinsicsGenerated Include="$(IntrinsicsOutputDir)Math.g.cs;$(IntrinsicsOutputDir)Intrinsic.g.cs;$(IntrinsicsOutputDir)Placeholders.g.cs;$(IntrinsicsOutputDir)Vectors.g.cs;$(IntrinsicsOutputDir)Matrices.g.cs;$(IntrinsicsOutputDir)Constructors.g.cs" />
+    <_IntrinsicsGenerated Include="$(IntrinsicsOutputDir)Math.g.cs;$(IntrinsicsOutputDir)Intrinsic.g.cs;$(IntrinsicsOutputDir)Placeholders.g.cs;$(IntrinsicsOutputDir)Vectors.g.cs;$(IntrinsicsOutputDir)Matrices.g.cs;$(IntrinsicsOutputDir)Constructors.g.cs;$(IntrinsicsOutputDir)CpuHelpers.g.cs" />
     <_IntrinsicsInput Include="@(_IntrinsicsJsonFile)" />
     <_IntrinsicsInput Include="$(MSBuildThisFileDirectory)GenerateIntrinsics.cs;$(MSBuildThisFileFullPath)" />
     <_IntrinsicsInput Include="$(IntrinsicsEnumFile)" Condition="Exists('$(IntrinsicsEnumFile)')" />
