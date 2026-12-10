@@ -28,7 +28,7 @@ semantic analysis and validation
           ↓
 Yotsuba IR
           ↓
-SPIR-V · HLSL · GLSL · GLSL ES · MSL · WGSL · C++
+SPIR-V · HLSL · GLSL · GLSL ES · MSL · WGSL · CUDA
 ```
 
 ## Why YotsubaShader
