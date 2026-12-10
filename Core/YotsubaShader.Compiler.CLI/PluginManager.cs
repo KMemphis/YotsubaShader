@@ -93,17 +93,17 @@ public sealed class PluginManager : IDisposable
                                               or JsonException or UnauthorizedAccessException)
         {
             _catalog = ReadCachedCatalog() ?? throw new PluginException(
-                $"No se pudo leer el catálogo de plugins ({_catalogSource}): {exception.Message}");
+                $"Could not read the plugin catalog ({_catalogSource}): {exception.Message}");
 
             Console.Error.WriteLine(
-                $"Sin conexión al catálogo de plugins, se usa la copia local. ({exception.Message})");
+                $"Could not reach the plugin catalog; using the local cached copy. ({exception.Message})");
         }
 
         foreach (PluginMetadata entry in _catalog)
         {
             if (string.IsNullOrWhiteSpace(entry.Name) || string.IsNullOrWhiteSpace(entry.Package))
             {
-                throw new PluginException("El catálogo de plugins tiene una entrada sin 'name' o 'package'.");
+                throw new PluginException("The plugin catalog contains an entry missing 'name' or 'package'.");
             }
         }
 
@@ -147,7 +147,7 @@ public sealed class PluginManager : IDisposable
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
             throw new HttpRequestException(
-                $"Sin respuesta de {request.RequestUri?.Host} en {RequestTimeout.TotalSeconds:0} s. Comprueba la conexión.");
+                $"No response from {request.RequestUri?.Host} within {RequestTimeout.TotalSeconds:0} s. Check your connection.");
         }
     }
 
@@ -163,7 +163,7 @@ public sealed class PluginManager : IDisposable
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new HttpRequestException($"La respuesta no terminó de llegar en {RequestTimeout.TotalSeconds:0} s.");
+            throw new HttpRequestException($"Response did not complete within {RequestTimeout.TotalSeconds:0} s.");
         }
     }
 
@@ -185,7 +185,7 @@ public sealed class PluginManager : IDisposable
                 exception is HttpRequestException or IOException)
             {
                 Console.Error.WriteLine(
-                    $"Se interrumpió la descarga de {label} ({exception.Message}). Reintento {attempt}/{DownloadAttempts - 1}...");
+                    $"Download of {label} was interrupted ({exception.Message}). Retry {attempt}/{DownloadAttempts - 1}...");
                 await Task.Delay(TimeSpan.FromSeconds(2 * attempt), token);
             }
         }
@@ -209,7 +209,7 @@ public sealed class PluginManager : IDisposable
 
         if (announce)
         {
-            Console.WriteLine($"Descargando {label} ({FormatMegabytes(total!.Value)})...");
+            Console.WriteLine($"Downloading {label} ({FormatMegabytes(total!.Value)})...");
         }
 
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -229,7 +229,7 @@ public sealed class PluginManager : IDisposable
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
-                throw new IOException($"sin datos durante {StallTimeout.TotalSeconds:0} s");
+                throw new IOException($"no data received for {StallTimeout.TotalSeconds:0} s");
             }
 
             if (read == 0)
@@ -251,14 +251,14 @@ public sealed class PluginManager : IDisposable
                     lastReport = clock.Elapsed;
                     double speed = data.Length / 1048576.0 / Math.Max(clock.Elapsed.TotalSeconds, 0.001);
                     Console.WriteLine(
-                        $"  {label}: {percent} % ({FormatMegabytes(data.Length)} de {FormatMegabytes(total.Value)}, {speed:0.0} MB/s)");
+                        $"  {label}: {percent}% ({FormatMegabytes(data.Length)} of {FormatMegabytes(total.Value)}, {speed:0.0} MB/s)");
                 }
             }
         }
 
         if (showProgress)
         {
-            Console.WriteLine($"  {label}: 100 % ({FormatMegabytes(data.Length)} en {clock.Elapsed.TotalSeconds:0} s)");
+            Console.WriteLine($"  {label}: 100% ({FormatMegabytes(data.Length)} in {clock.Elapsed.TotalSeconds:0} s)");
         }
 
         // Con el tamaño anunciado el búfer ya es exacto: se evita copiar un paquete de cientos de MB.
@@ -292,7 +292,7 @@ public sealed class PluginManager : IDisposable
         return catalog.FirstOrDefault(entry =>
                    entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                ?? throw new PluginException(
-                   $"El plugin '{name}' no existe. Disponibles: {string.Join(", ", catalog.Select(entry => entry.Name))}.");
+                   $"Plugin '{name}' does not exist. Available: {string.Join(", ", catalog.Select(entry => entry.Name))}.");
     }
 
     // ------------------------------------------------------------ instalación
@@ -317,7 +317,7 @@ public sealed class PluginManager : IDisposable
     /// <summary>Instala el plugin con la última versión de su paquete NuGet (o la actualiza).</summary>
     public async Task<InstalledPlugin> InstallAsync(string name, CancellationToken token)
     {
-        Console.WriteLine($"Buscando la versión del plugin {name} compatible con el CLI {HostVersion.Major}.{HostVersion.Minor}.x...");
+        Console.WriteLine($"Finding plugin {name} version compatible with CLI {HostVersion.Major}.{HostVersion.Minor}.x...");
         PluginMetadata metadata = await FindAsync(name, token);
         string latest = await GetCompatibleVersionAsync(metadata.Package, token);
 
@@ -330,13 +330,13 @@ public sealed class PluginManager : IDisposable
             installed.Version == latest &&
             File.Exists(Path.Combine(PluginDirectory(metadata.Name), installed.Assembly)))
         {
-            Console.WriteLine($"Plugin {metadata.Name} {latest} ya está actualizado.");
+            Console.WriteLine($"Plugin {metadata.Name} {latest} is already up to date.");
             return installed;
         }
 
         Console.WriteLine(installed is null
-            ? $"Instalando plugin {metadata.Name} ({metadata.Package} {latest})..."
-            : $"Actualizando plugin {metadata.Name} de {installed.Version} a {latest} ({metadata.Package})...");
+            ? $"Installing plugin {metadata.Name} ({metadata.Package} {latest})..."
+            : $"Updating plugin {metadata.Name} from {installed.Version} to {latest} ({metadata.Package})...");
 
         string target = PluginDirectory(metadata.Name);
         string staging = $"{target}.{Environment.ProcessId}.tmp";
@@ -374,13 +374,13 @@ public sealed class PluginManager : IDisposable
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     throw new PluginException(
-                        $"No se pudo reemplazar el plugin '{metadata.Name}' en {target}: {exception.Message} " +
-                        "Cierra los otros procesos de yotsuba (o Godot/el IDE que lo use) y vuelve a intentarlo.");
+                        $"Could not replace plugin '{metadata.Name}' at {target}: {exception.Message} " +
+                        "Close any other yotsuba processes (or Godot/IDE using it) and try again.");
                 }
             }
 
             Directory.Move(staging, target);
-            Console.WriteLine($"Plugin {metadata.Name} {latest} {(installed is null ? "instalado" : "actualizado")}.");
+            Console.WriteLine($"Plugin {metadata.Name} {latest} {(installed is null ? "installed" : "updated")}.");
             return result;
         }
         catch
@@ -400,11 +400,11 @@ public sealed class PluginManager : IDisposable
 
         if (!Directory.Exists(directory))
         {
-            throw new PluginException($"El plugin '{name}' no está instalado.");
+            throw new PluginException($"Plugin '{name}' is not installed.");
         }
 
         Directory.Delete(directory, recursive: true);
-        Console.WriteLine($"Plugin {name} eliminado.");
+        Console.WriteLine($"Plugin {name} removed.");
     }
 
     /// <summary>
@@ -425,9 +425,9 @@ public sealed class PluginManager : IDisposable
                 : exception;
 
             throw new PluginException(cause is HttpRequestException or TaskCanceledException
-                ? $"No se pudo descargar el plugin '{name}' de NuGet ({cause.Message}). Comprueba la conexión; " +
-                  "una vez instalado, funciona sin red."
-                : $"No se pudo cargar el plugin '{name}': {PluginErrors.Describe(cause)}");
+                ? $"Could not download plugin '{name}' from NuGet ({cause.Message}). Check your connection; " +
+                  "once installed, it works offline."
+                : $"Could not load plugin '{name}': {PluginErrors.Describe(cause)}");
         }
     }
 
@@ -456,10 +456,10 @@ public sealed class PluginManager : IDisposable
                 current is not null)
             {
                 Console.Error.WriteLine(
-                    $"No se pudo actualizar el plugin '{name}' ({exception.Message}). Se usa la versión instalada {current.Version}" +
+                    $"Could not update plugin '{name}' ({exception.Message}). Using installed version {current.Version}" +
                     (TryParseVersion(current.Version, out Version? old) && old != HostVersion
-                        ? $", distinta de la {HostVersion} de este CLI: el código generado puede ser de una versión anterior. " +
-                          $"Reintenta con 'yotsuba plugin update {name}'."
+                        ? $", which differs from this CLI's {HostVersion}: generated code may be from an earlier version. " +
+                          $"Retry with 'yotsuba plugin update {name}'."
                         : "."));
 
                 metadata = await FindAsync(name, token);
@@ -467,7 +467,7 @@ public sealed class PluginManager : IDisposable
         }
 
         InstalledPlugin installed = GetInstalled(metadata.Name)
-            ?? throw new PluginException($"El plugin '{name}' no está instalado.");
+            ?? throw new PluginException($"Plugin '{name}' is not installed.");
 
         string directory = PluginDirectory(metadata.Name);
         string assemblyPath = Path.Combine(directory, installed.Assembly);
@@ -475,7 +475,7 @@ public sealed class PluginManager : IDisposable
         if (installed.Assembly.Length == 0 || !File.Exists(assemblyPath))
         {
             throw new PluginException(
-                $"La instalación del plugin '{name}' está incompleta. Ejecuta 'yotsuba plugin install {name}'.");
+                $"Plugin '{name}' installation is incomplete. Run 'yotsuba plugin install {name}'.");
         }
 
         var context = new PluginLoadContext(directory);
@@ -488,7 +488,7 @@ public sealed class PluginManager : IDisposable
                 !type.IsAbstract &&
                 !type.IsInterface)
             ?? throw new PluginException(
-                $"'{installed.Assembly}' no contiene ninguna implementación de IShaderTargetBackend compatible con este CLI " +
+                $"'{installed.Assembly}' does not contain any IShaderTargetBackend implementation compatible with this CLI " +
                 $"({CliVersion.Informational}).");
 
         var backend = (IShaderTargetBackend)Activator.CreateInstance(backendType)!;
@@ -533,13 +533,13 @@ public sealed class PluginManager : IDisposable
         if (stable.Length != 0)
         {
             Console.Error.WriteLine(
-                $"Aviso: no hay {package} {host.Major}.{host.Minor}.x; se usa {stable[0].Text}, que puede no ser compatible con el CLI {CliVersion.Informational}.");
+                $"Warning: no {package} {host.Major}.{host.Minor}.x found; using {stable[0].Text}, which may not be compatible with CLI {CliVersion.Informational}.");
             return stable[0].Text;
         }
 
         throw new PluginException(
-            $"No hay ninguna versión de {package} compatible con el CLI {CliVersion.Informational} " +
-            $"(publicadas: {string.Join(", ", versions)}). Actualiza el CLI: dotnet tool update -g YotsubaShader.Compiler.CLI");
+            $"No version of {package} is compatible with CLI {CliVersion.Informational} " +
+            $"(published: {string.Join(", ", versions)}). Update the CLI: dotnet tool update -g YotsubaShader.Compiler.CLI");
     }
 
     private async Task<string[]> GetVersionsAsync(string package, CancellationToken token)
@@ -551,7 +551,7 @@ public sealed class PluginManager : IDisposable
 
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            throw new PluginException($"El paquete NuGet '{package}' no existe en nuget.org.");
+            throw new PluginException($"NuGet package '{package}' does not exist on nuget.org.");
         }
 
         response.EnsureSuccessStatusCode();
@@ -573,7 +573,7 @@ public sealed class PluginManager : IDisposable
         string[] pool = stable.Length != 0 ? stable : versions;
 
         return pool.Length == 0
-            ? throw new PluginException($"El paquete '{package}' no tiene versiones publicadas.")
+            ? throw new PluginException($"Package '{package}' has no published versions.")
             : pool.MaxBy(ParseVersion, VersionComparer.Instance)!;
     }
 
@@ -913,7 +913,7 @@ internal sealed class PluginLock : IDisposable
             catch (IOException exception)
             {
                 throw new PluginException(
-                    $"Otro proceso de yotsuba lleva más de 5 minutos instalando plugins ({path}): {exception.Message}");
+                    $"Another yotsuba process has been installing plugins for over 5 minutes ({path}): {exception.Message}");
             }
         }
     }

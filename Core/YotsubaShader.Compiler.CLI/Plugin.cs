@@ -117,12 +117,17 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
 
     protected override IntPtr LoadUnmanagedDll(string unmanagedDllName)
     {
-        string nativeDirectory = Path.Combine(directory, "native");
+        string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+        string arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 
-        if (!Directory.Exists(nativeDirectory))
-        {
-            return IntPtr.Zero;
-        }
+        string[] directories =
+        [
+            Path.Combine(directory, "native"),
+            Path.Combine(directory, "runtimes", RuntimeInformation.RuntimeIdentifier, "native"),
+            Path.Combine(directory, "runtimes", $"{os}-{arch}", "native"),
+            Path.Combine(directory, "runtimes", os, "native"),
+            directory
+        ];
 
         string[] candidates =
         [
@@ -134,13 +139,21 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
             "lib" + unmanagedDllName + ".so"
         ];
 
-        foreach (string candidate in candidates)
+        foreach (string nativeDirectory in directories)
         {
-            string path = Path.Combine(nativeDirectory, candidate);
-
-            if (File.Exists(path))
+            if (!Directory.Exists(nativeDirectory))
             {
-                return NativeLibrary.Load(path);
+                continue;
+            }
+
+            foreach (string candidate in candidates)
+            {
+                string path = Path.Combine(nativeDirectory, candidate);
+
+                if (File.Exists(path))
+                {
+                    return NativeLibrary.Load(path);
+                }
             }
         }
 

@@ -117,7 +117,7 @@ public static class SpirvVersion
         {
             throw new ArgumentOutOfRangeException(
                 nameof(minor),
-                $"SPIR-V {major}.{minor} no está soportado. Versiones disponibles: 1.{MinMinor} a 1.{MaxMinor}.");
+                $"SPIR-V {major}.{minor} is not supported. Available versions: 1.{MinMinor} to 1.{MaxMinor}.");
         }
 
         // OpCopyLogical (1.4) se puede expresar con instrucciones de 1.0: se reescribe en vez de rechazar el shader.
@@ -134,7 +134,7 @@ public static class SpirvVersion
             int count = (int)(words[at] >> 16);
             if (count == 0 || at + count > words.Length)
             {
-                throw new InvalidDataException("El módulo SPIR-V está truncado o malformado.");
+                throw new InvalidDataException("SPIR-V module is truncated or malformed.");
             }
 
             if (opcode == OpVariable && count >= 4)
@@ -147,7 +147,7 @@ public static class SpirvVersion
                 if (opcode == versionedOpcode && minor < requiredMinor)
                 {
                     throw new NotSupportedException(
-                        $"El shader usa {name}, que requiere SPIR-V 1.{requiredMinor}; no se puede emitir 1.{minor}.");
+                        $"Shader uses {name}, which requires SPIR-V 1.{requiredMinor}; cannot emit 1.{minor}.");
                 }
             }
 
@@ -237,7 +237,7 @@ public static class SpirvVersion
             int count = (int)(words[at] >> 16);
             if (count == 0 || at + count > words.Length)
             {
-                throw new InvalidDataException("El módulo SPIR-V está truncado o malformado.");
+                throw new InvalidDataException("SPIR-V module is truncated or malformed.");
             }
 
             switch (opcode)
@@ -299,7 +299,7 @@ public static class SpirvVersion
             uint operand = words[at + 3];
             uint sourceType = resultTypes.TryGetValue(operand, out uint type)
                 ? type
-                : throw new InvalidDataException($"OpCopyLogical: no se conoce el tipo de %{operand}.");
+                : throw new InvalidDataException($"OpCopyLogical: unknown type for %{operand}.");
 
             Convert(targetType, sourceType, operand, result);
             at += count;
@@ -352,7 +352,7 @@ public static class SpirvVersion
             else
             {
                 throw new NotSupportedException(
-                    $"OpCopyLogical entre %{source} y %{target}: los tipos no tienen la misma forma.");
+                    $"OpCopyLogical between %{source} and %{target}: types do not have the same shape.");
             }
 
             var parts = new uint[targetMembers.Length];
@@ -404,7 +404,7 @@ public static class SpirvVersion
             int count = (int)(words[at] >> 16);
             if (count == 0 || at + count > words.Length)
             {
-                throw new InvalidDataException("El módulo SPIR-V está truncado o malformado.");
+                throw new InvalidDataException("SPIR-V module is truncated or malformed.");
             }
 
             bool drop = opcode switch
@@ -466,7 +466,7 @@ public static class SpirvVersion
     {
         if (spirv.Length < 20 || spirv.Length % 4 != 0)
         {
-            throw new InvalidDataException("El módulo SPIR-V tiene un tamaño inválido.");
+            throw new InvalidDataException("SPIR-V module has an invalid size.");
         }
 
         uint[] words = new uint[spirv.Length / 4];
@@ -477,7 +477,7 @@ public static class SpirvVersion
 
         if (words[0] != Magic)
         {
-            throw new InvalidDataException("El módulo no empieza con el número mágico de SPIR-V.");
+            throw new InvalidDataException("Module does not start with the SPIR-V magic number.");
         }
 
         return words;

@@ -19,7 +19,7 @@ public static class PluginCommand
                     foreach (PluginMetadata entry in await manager.GetCatalogAsync(token))
                     {
                         InstalledPlugin? installed = manager.GetInstalled(entry.Name);
-                        string state = installed is null ? "no instalado" : $"instalado {installed.Version}";
+                        string state = installed is null ? "not installed" : $"installed {installed.Version}";
                         Console.WriteLine($"{entry.Name,-10} {state,-22} {entry.Description}");
                     }
 
@@ -46,7 +46,7 @@ public static class PluginCommand
 
                 default:
                     Console.Error.WriteLine(
-                        "Uso: yotsuba plugin list | install <nombre> | update [nombre] | remove <nombre>");
+                        "Usage: yotsuba plugin list | install <name> | update [name] | remove <name>");
                     return 2;
             }
         }

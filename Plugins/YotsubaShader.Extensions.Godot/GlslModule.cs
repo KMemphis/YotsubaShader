@@ -65,7 +65,7 @@ internal sealed class GlslModule
                 if (match.Groups[6].Success)
                 {
                     throw new NotSupportedException(
-                        $"'{variable.Name}': los arrays en la interfaz de una etapa no tienen equivalente en .gdshader.");
+                        $"'{variable.Name}': arrays in a stage interface have no equivalent in .gdshader.");
                 }
 
                 (match.Groups[3].Value == "in" ? module.Inputs : module.Outputs).Add(variable);
@@ -117,7 +117,7 @@ internal sealed class GlslModule
             Match match = Regex.Match(text.Trim(), @"^(\w+)\s+(\w+)\s*((?:\[[^\]]*\])*)$");
             if (!match.Success)
             {
-                throw new NotSupportedException($"No se puede interpretar el miembro de buffer '{part}'.");
+                throw new NotSupportedException($"Cannot parse buffer member '{part}'.");
             }
 
             members.Add(new GlslMember(match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value));
