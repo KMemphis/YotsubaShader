@@ -259,7 +259,6 @@ dotnet run --project Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.
   --target spirv \
   --output artifacts/
 ```
-
 YotsubaShader is backend-agnostic: the same C# shader can be compiled to every target below, and `--target` selects the backend independently of the attributes used to write the shader. Repeat `--target` to generate several targets in one invocation.
 
 | `--target` | Output | Accessor in `YotsubaShader.g.cs` |
@@ -275,8 +274,9 @@ YotsubaShader is backend-agnostic: the same C# shader can be compiled to every t
 | `kni` (`kni-webgl`) | `Shader.knifx`, one binary per shader | `ToKNIWebGL_FX()` |
 | `fna` | `Shader.fxb`, one binary per shader | `ToFNA_FX()` |
 | `godot` (`gdshader`) | `Shader.<type>.gdshader`, one text file per Godot shader type (`spatial`, `canvasitem`) | `ToGodotShader(GodotShaderType)`, returns `string` |
+| `cuda` | `Shader.cu`, one CUDA C++ file per shader (`Compute` stage via Slang) | `ToCUDA_CPP()` |
 
-The `spirv`, `hlsl`, `glsl`, `gles`, `msl`, and `cpp` targets come from the SPIR-V module through YotsubaShaderCross. The `mgfx`, `kni`, and `fna` targets produce a compiled effect for the MonoGame, KNI, and FNA content pipelines through [ShadowDusk](ThirdParty/ShadowDusk): they write one binary per shader instead of one file per stage.
+The `spirv`, `hlsl`, `glsl`, `gles`, `msl`, and `cpp` targets come from the SPIR-V module through YotsubaShaderCross. The `mgfx`, `kni`, and `fna` targets produce a compiled effect for the MonoGame, KNI, and FNA content pipelines through [ShadowDusk](ThirdParty/ShadowDusk): they write one binary per shader instead of one file per stage. The `cuda` target compiles `Compute` stages from HLSL to CUDA C++ through Slang.
 
 The `mgfx`, `kni`, and `fna` targets compile the vertex and fragment stages through ShadowDusk, which needs its native DXC and vkd3d-shader libraries. They are not in the repository: run `ThirdParty/ShadowDusk/tools/restore.sh` once (it downloads them and verifies their SHA-256) before using them. If one binary fails to compile, the CLI reports the reason, keeps going with the others, and exits with code 1. Loading and rendering the generated effects is exercised by the load tests in `Examples/` (MonoGame, KNI, and FNA); CI runs the MonoGame and KNI ones on Linux. The current compiler path covers the `Vertex`, `Fragment`, and `Compute` stages and the supported subset of shader-body operations.
 
@@ -295,9 +295,10 @@ The `godot` target translates the SPIR-V module to Godot Shading Language: `main
 | `gles` | `100`, `300`, `310`, `320` | `310` |
 | `msl` | `1.0` to `4.x`, as `major[.minor[.patch]]` (for example `2.4`, `3.1`) | `1.2` |
 | `hlsl` | Shader Model `3.0`, `4.0`, `4.1`, `5.0`, `5.1`, `6.0` to `6.8` (or `50`, `51`, `60`...) | `5.0` |
+| `cuda` | None (emits CUDA C++ for `Compute` stages via Slang) | `—` |
 
 ```bash
-yotsuba compile Game.csproj --target spirv:1.3 --target glsl:430 --target msl:2.4 --target hlsl:6.0
+yotsuba compile Game.csproj --target spirv:1.3 --target glsl:430 --target msl:2.4 --target hlsl:6.0 --target cuda
 ```
 
 - **MSL default.** MSL is produced by YotsubaShaderCross (a port of SPIRV-Cross) and, when no version is given, it keeps SPIRV-Cross's default: MSL 1.2. The compiler never raises it on its own, so shaders that need features from a newer MSL version must request it (for example `msl:2.4` or `msl:3.1`) and the device must support that version.
