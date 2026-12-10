@@ -20,6 +20,7 @@ internal static class Catalog
         new("kni", "KNI", "Backend that produces KNI WebGL effects (.knifx).", ComponentKind.Plugin, "Engine plugins", Requires: [CliId]),
         new("fna", "FNA", "Backend that produces FNA effects (.fxb).", ComponentKind.Plugin, "Engine plugins", Default: false, Requires: [CliId]),
         new("godot", "Godot", "Backend that produces Godot Shading Language (.gdshader).", ComponentKind.Plugin, "Engine plugins", Default: false, Requires: [CliId]),
+        new("cuda", "CUDA", "Backend that produces CUDA C++ kernels (.cu).", ComponentKind.Plugin, "Engine plugins", Default: false, Requires: [CliId]),
         new("docs", "Offline documentation", "The Learn site, bundled with this release.", ComponentKind.Bundled, "Included with the Hub", Locked: true),
         new("playground", "Playground", "Write and compile shaders without leaving the app.", ComponentKind.Bundled, "Included with the Hub", Locked: true),
     ];

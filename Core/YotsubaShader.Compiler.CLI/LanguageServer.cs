@@ -109,7 +109,7 @@ internal sealed class LanguageServer
     {
         if (args.Length != 1 || !File.Exists(args[0]))
         {
-            Console.Error.WriteLine("Uso: yotsuba lsp <proyecto.csproj>");
+            Console.Error.WriteLine("Usage: yotsuba lsp <project.csproj>");
             return 2;
         }
 
@@ -219,7 +219,7 @@ internal sealed class LanguageServer
 
                 default:
                     // Una petición que no soportamos se responde con error; las notificaciones se ignoran.
-                    if (id is not null) RespondError(id, -32601, $"Método no soportado: {method}");
+                    if (id is not null) RespondError(id, -32601, $"Unsupported method: {method}");
                     break;
             }
         }
@@ -240,7 +240,7 @@ internal sealed class LanguageServer
             Compilation? opened = await project.GetCompilationAsync();
             if (opened is not null && ProjectRestore.NeedsRestore(opened))
             {
-                Log("Proyecto sin restaurar: ejecutando dotnet restore...");
+                Log("Project not restored: running dotnet restore...");
                 if (await ProjectRestore.RestoreAsync(_projectPath, null, CancellationToken.None))
                 {
                     _workspace.Dispose();
@@ -251,12 +251,12 @@ internal sealed class LanguageServer
             }
 
             lock (_stateLock) _project = project;
-            Log($"Proyecto cargado: {_projectPath}");
+            Log($"Project loaded: {_projectPath}");
             ScheduleAnalysis();
         }
         catch (Exception exception)
         {
-            Log($"No se pudo abrir el proyecto: {exception.Message}");
+            Log($"Could not open project: {exception.Message}");
         }
     }
 
@@ -283,7 +283,7 @@ internal sealed class LanguageServer
             }
             catch (Exception exception)
             {
-                Log($"Análisis fallido: {exception}");
+                Log($"Analysis failed: {exception}");
             }
         });
     }
@@ -302,7 +302,7 @@ internal sealed class LanguageServer
 
         Project current = WithOpenTexts(project, texts).GetProject(project.Id)!;
         Compilation compilation = await current.GetCompilationAsync(token)
-            ?? throw new InvalidOperationException("No se pudo crear la compilación.");
+            ?? throw new InvalidOperationException("Could not create the compilation.");
 
         ImmutableArray<DiagnosticAnalyzer> analyzers = current.AnalyzerReferences
             .SelectMany(reference => reference.GetAnalyzers(LanguageNames.CSharp))
@@ -717,7 +717,7 @@ internal sealed class LanguageServer
         }
         catch (Exception exception)
         {
-            Log($"Petición fallida: {exception.Message}");
+            Log($"Request failed: {exception.Message}");
             Respond(id, null);
         }
     });

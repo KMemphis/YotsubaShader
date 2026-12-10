@@ -10,7 +10,7 @@ public sealed class GodotTargetBackend : IShaderTargetBackend
     {
         if (!Enum.IsDefined(typeof(GodotShaderType), (int)options))
         {
-            throw new ArgumentOutOfRangeException(nameof(options), options, "Tipo de shader de Godot no soportado.");
+            throw new ArgumentOutOfRangeException(nameof(options), options, "Unsupported Godot shader type.");
         }
 
         return Encoding.UTF8.GetBytes(GodotShaderTranslator.Translate(shader, (GodotShaderType)options));

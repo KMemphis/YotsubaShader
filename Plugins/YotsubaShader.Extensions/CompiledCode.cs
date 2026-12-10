@@ -294,7 +294,7 @@ public record CompiledCode(
             throw new ArgumentOutOfRangeException(
                 nameof(stage),
                 stage,
-                "Stage.None no representa un entry point.");
+                "Stage.None does not represent an entry point.");
         }
 
         Function[] functions = Reflection.IntermediateLanguage.Functions
@@ -308,12 +308,17 @@ public record CompiledCode(
                 ToExecutionModel(functions[0].Stage)),
 
             0 => throw new InvalidOperationException(
-                $"El shader '{CSharpFullClassName}' no tiene un entry point de stage '{stage}'."),
+                $"Shader '{CSharpFullClassName}' has no entry point for stage '{stage}'."),
 
             _ => throw new InvalidOperationException(
-                $"El shader '{CSharpFullClassName}' tiene {functions.Length} entry points " +
-                $"para el stage '{stage}'. Seleccionar solo Stage no es suficiente.")
+                $"Shader '{CSharpFullClassName}' has {functions.Length} entry points " +
+                $"for stage '{stage}'. Selecting by Stage alone is ambiguous.")
         };
+    }
+
+    public string GetComputeEntryPoint()
+    {
+        return GetEntryPoint(Stage.Compute).EntryPoint;
     }
 
     private static YotsubaShaderCross.Spv.ExecutionModel ToExecutionModel(Stage stage)
