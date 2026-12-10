@@ -14,7 +14,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\Plugins\YotsubaShader.Extensions.CUDA\YotsubaShader.Extensions.CUDA.csproj" />
         <ProjectReference Include="..\YotsubaShader.Compiler.Library\YotsubaShader.Compiler.Library.csproj" />
         <ProjectReference Include="..\YotsubaShader.Mcp\YotsubaShader.Mcp.csproj" />
     </ItemGroup>
