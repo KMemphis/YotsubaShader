@@ -43,7 +43,7 @@ public static class KNI
         if (result.IsFailure)
         {
             throw new InvalidOperationException(
-                $"ShadowDusk no pudo compilar '{compiledCode.CSharpFullClassName}':\n" +
+                $"ShadowDusk failed to compile '{compiledCode.CSharpFullClassName}':\n" +
                 string.Join('\n', result.Error.Select(error => error.ToString())));
         }
 

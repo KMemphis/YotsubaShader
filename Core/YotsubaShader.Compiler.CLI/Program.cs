@@ -79,25 +79,24 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using YotsubaShader.Extensions;
 using YotsubaShader.Roslyn;
 
-
 const string usage = """
-                     Uso:
-                       yotsuba compile <proyecto.csproj> --target <destino> [--target <destino> ...] [--output <directorio>]
-                       yotsuba add <proyecto.csproj> --target <destino> [--target <destino> ...]
-                       yotsuba plugin list | install <nombre> | update [nombre] | remove <nombre>
-                       yotsuba lsp <proyecto.csproj>     (servidor de lenguaje por stdio: diagnósticos en vivo para editores)
-                       yotsuba mcp                       (servidor MCP por stdio: la referencia y 100 ejemplos para asistentes de IA)
+                     Usage:
+                       yotsuba compile <project.csproj> --target <target> [--target <target> ...] [--output <directory>]
+                       yotsuba add <project.csproj> --target <target> [--target <target> ...]
+                       yotsuba plugin list | install <name> | update [name] | remove <name>
+                       yotsuba lsp <project.csproj>      (language server over stdio: live diagnostics for editors)
+                       yotsuba mcp                       (MCP server over stdio: the reference and 100 examples for AI assistants)
 
-                     Destinos incluidos: spirv, hlsl, glsl, gles, msl, cpp, wgsl.
-                     Versión del lenguaje de salida: --target <destino>:<versión>
-                       spirv:1.3 | 1.4 | 1.5 | 1.6 (por defecto 1.6)   glsl:430 | 4.6 ...   gles:300 | 310 | 320
-                       msl:2.4 | 3.1 ... (por defecto 1.2)             hlsl:5.1 | 6.0 ... (por defecto 5.0)
-                       Ej.: yotsuba compile S.csproj --target spirv:1.3 --target glsl:430 --target msl:2.4
-                       Con varias versiones del mismo destino, la versión se añade al nombre del archivo.
-                     Destinos por plugin (se instalan solos desde NuGet, en la versión compatible con este CLI): monogame, kni, fna, godot.
-                     Ver más con: yotsuba plugin list
-                     Usa --help para mostrar esta ayuda y --version para ver la versión.
-                     Ejecutable del Release: ./YotsubaShader.Compiler.CLI (Linux/macOS) o YotsubaShader.Compiler.CLI.exe (Windows).
+                     Built-in targets: spirv, hlsl, glsl, gles, msl, cpp, wgsl.
+                     Output language version: --target <target>:<version>
+                       spirv:1.3 | 1.4 | 1.5 | 1.6 (default 1.6)   glsl:430 | 4.6 ...   gles:300 | 310 | 320
+                       msl:2.4 | 3.1 ... (default 1.2)             hlsl:5.1 | 6.0 ... (default 5.0)
+                       E.g.: yotsuba compile S.csproj --target spirv:1.3 --target glsl:430 --target msl:2.4
+                       When several versions of the same target are given, the version is appended to the file name.
+                     Plugin targets (installed automatically from NuGet, in the version compatible with this CLI): cuda, monogame, kni, fna, godot.
+                     See more with: yotsuba plugin list
+                     Use --help to show this help and --version to show the version.
+                     Release executable: ./YotsubaShader.Compiler.CLI (Linux/macOS) or YotsubaShader.Compiler.CLI.exe (Windows).
                      """;
 
 // Un error inesperado no debe terminar en un volcado de pila: se informa en una línea y se sale con código 1.
@@ -106,9 +105,9 @@ AppDomain.CurrentDomain.UnhandledException += (_, eventArgs) =>
 {
     Exception exception = eventArgs.ExceptionObject as Exception ?? new Exception(eventArgs.ExceptionObject?.ToString());
     Console.Error.WriteLine(Environment.GetEnvironmentVariable("YOTSUBA_DEBUG") is { Length: > 0 }
-        ? $"Error interno: {exception}"
-        : $"Error interno: {exception.GetType().Name}: {exception.Message}\n" +
-          "Define YOTSUBA_DEBUG=1 para ver la pila completa y repórtalo en https://github.com/KMemphis/YotsubaShader/issues.");
+        ? $"Internal error: {exception}"
+        : $"Internal error: {exception.GetType().Name}: {exception.Message}\n" +
+          "Set YOTSUBA_DEBUG=1 to see the full stack trace and report it at https://github.com/KMemphis/YotsubaShader/issues.");
     Console.Error.Flush();
     Environment.Exit(1);
 };
@@ -157,14 +156,14 @@ try
 catch (CliUsageException exception)
 {
     Console.Error.WriteLine(exception.Message);
-    Console.Error.WriteLine("Usa --help para ver los comandos y destinos disponibles.");
+    Console.Error.WriteLine("Use --help to see the available commands and targets.");
     Environment.ExitCode = 2;
     return;
 }
 
 if (!File.Exists(parameters.ProjectPath))
 {
-    Console.Error.WriteLine($"El proyecto no existe: {parameters.ProjectPath}");
+    Console.Error.WriteLine($"The project does not exist: {parameters.ProjectPath}");
     Environment.ExitCode = 2;
     return;
 }
@@ -200,8 +199,8 @@ async Task<(MSBuildWorkspace Workspace, Project Project)> OpenAsync()
 (project, IReadOnlySet<string> generatedNames) = await GeneratedAccessors.RemoveAsync(project, token);
 
 Compilation compilation = await project.GetCompilationAsync(token)
-    ?? throw new InvalidOperationException(
-        $"No se pudo crear la compilación de '{parameters.ProjectPath}'.");
+                          ?? throw new InvalidOperationException(
+                              $"Could not create the compilation for '{parameters.ProjectPath}'.");
 
 // Sin restaurar, Roslyn abre el proyecto sin ninguna referencia y cada tipo da error (proyecto recién clonado o
 // creado sin compilar): se restaura una vez y se vuelve a abrir.
@@ -219,7 +218,7 @@ if (ProjectRestore.NeedsRestore(compilation))
     (project, generatedNames) = await GeneratedAccessors.RemoveAsync(project, token);
     compilation = await project.GetCompilationAsync(token)
         ?? throw new InvalidOperationException(
-            $"No se pudo crear la compilación de '{parameters.ProjectPath}'.");
+            $"Could not create the compilation for '{parameters.ProjectPath}'.");
 }
 
 using MSBuildWorkspace openWorkspace = workspace;
@@ -264,7 +263,7 @@ catch (ShaderValidationException exception)
 // Un shader con errores no impide compilar los demás: se informa de cada uno y se sale con código 1 al final.
 foreach (ShaderFailure failure in failures)
 {
-    Console.Error.WriteLine($"{failure.Shader}: no se compiló.");
+    Console.Error.WriteLine($"{failure.Shader}: failed to compile.");
     Console.Error.WriteLine(failure.Message);
 }
 
@@ -272,12 +271,12 @@ if (failures.Count != 0)
 {
     Environment.ExitCode = 1;
     Console.Error.WriteLine(
-        $"{failures.Count} shader(s) con errores; se compilaron {shaders.Count}.");
+        $"{failures.Count} shader(s) had errors; {shaders.Count} compiled.");
 }
 else if (shaders.Count == 0)
 {
     Console.Error.WriteLine(
-        $"Aviso: '{Path.GetFileName(parameters.ProjectPath)}' no tiene ningún método con [ShaderStage]; no hay shaders que compilar.");
+        $"Warning: '{Path.GetFileName(parameters.ProjectPath)}' has no methods with [ShaderStage]; there are no shaders to compile.");
 }
 
 switch (parameters.Command)
@@ -443,7 +442,7 @@ switch (parameters.Command)
             // mejor conservar el YotsubaShader.g.cs anterior.
             if (loadedPlugins.Count != parameters.PluginTargets.Count)
             {
-                Console.Error.WriteLine("No se regeneró YotsubaShader.g.cs porque faltan plugins; se conserva el anterior.");
+                Console.Error.WriteLine("YotsubaShader.g.cs was not regenerated because some plugins are missing; keeping the previous file.");
                 return;
             }
         }
@@ -565,7 +564,7 @@ switch (parameters.Command)
         string projectDirectory =
             Path.GetDirectoryName(parameters.ProjectPath)
             ?? throw new InvalidOperationException(
-                "No se encontró el directorio del proyecto.");
+                "Could not find the project directory.");
 
         string generatedFilePath = Path.Combine(
             projectDirectory,
@@ -577,7 +576,7 @@ switch (parameters.Command)
         if (File.Exists(generatedFilePath) &&
             string.Equals(await File.ReadAllTextAsync(generatedFilePath, token), generated, StringComparison.Ordinal))
         {
-            Console.WriteLine($"Sin cambios: {generatedFilePath}");
+            Console.WriteLine($"Unchanged: {generatedFilePath}");
             break;
         }
 
@@ -587,14 +586,14 @@ switch (parameters.Command)
         File.Move(temporaryPath, generatedFilePath, overwrite: true);
 
         Console.WriteLine(
-            $"Archivo generado: {generatedFilePath}");
+            $"Generated file: {generatedFilePath}");
 
         break;
     default:
         throw new ArgumentOutOfRangeException(
             nameof(parameters.Command),
             parameters.Command,
-            "Comando no soportado.");
+            "Unsupported command.");
 }
 
 static IEnumerable<Stage> GetStages(CompiledCode compiledCode)
@@ -658,7 +657,7 @@ static IEnumerable<(string Extension, Func<byte[]> Build)> GetBinaries(
         throw new ArgumentOutOfRangeException(
             nameof(target),
             target,
-            "Target binario no soportado.");
+            "Unsupported binary target.");
     }
 
     yield return (".spv", () => version is { } spirvVersion
@@ -698,12 +697,12 @@ static string GetTranspilation(
             : compiledCode.ToMsl(stage),
 
         ShaderTarget.SpirV => throw new InvalidOperationException(
-            "SPIR-V binario se escribe directamente como bytes."),
+            "Binary SPIR-V is written directly as bytes."),
 
         _ => throw new ArgumentOutOfRangeException(
             nameof(target),
             target,
-            "Target no soportado.")
+            "Unsupported target.")
     };
 }
 
@@ -722,7 +721,7 @@ static string GetExtension(ShaderTarget target)
         _ => throw new ArgumentOutOfRangeException(
             nameof(target),
             target,
-            "Target no soportado.")
+            "Unsupported target.")
     };
 }
 
@@ -734,16 +733,25 @@ static string BuildEngineBody(string description, Func<byte[]> build, string ind
     {
         byte[] bytes = build();
 
-        if (text)
+        if (text && bytes.Length <= 4096)
         {
-            string literal = Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(
-                System.Text.Encoding.UTF8.GetString(bytes),
-                quote: true);
-            return $"{indentation}{returnPrefix}{literal};";
+            string value = System.Text.Encoding.UTF8.GetString(bytes);
+            var literalBuilder = new StringBuilder();
+            literalBuilder.AppendLine($"{indentation}{returnPrefix.TrimEnd()}");
+            AppendRawStringLiteral(literalBuilder, value, $"{indentation}    ");
+            return literalBuilder.ToString().TrimEnd('\r', '\n') + ";";
         }
 
         string base64 = Convert.ToBase64String(bytes);
-        return $"{indentation}{returnPrefix}global::System.Convert.FromBase64String(\"{base64}\");";
+        string expression = $"global::System.Convert.FromBase64String(\"{base64}\")";
+
+        if (text)
+        {
+            expression = $"global::System.Text.Encoding.UTF8.GetString({expression})";
+        }
+
+        return $"{indentation}{returnPrefix}{expression};";
+
     }
     catch (Exception exception)
     {
@@ -831,7 +839,7 @@ static void AppendPluginMethod(
         .AppendLine("                throw new global::System.ArgumentOutOfRangeException(")
         .AppendLine($"                    nameof({metadata.OptionsParameterName}),")
         .AppendLine($"                    {metadata.OptionsParameterName},")
-        .AppendLine($"                    \"Opción no soportada para {metadata.MethodName}.\");")
+        .AppendLine($"                    \"Unsupported option for {metadata.MethodName}.\");")
         .AppendLine("        }")
         .AppendLine("    }")
         .AppendLine();
@@ -903,7 +911,7 @@ static void AppendTranspilationMethod(
             // Ese stage no se puede expresar en ese lenguaje (double en GLSL ES, PrimitiveId en MSL 1.2...): el método
             // lanza con el motivo y el resto del archivo se genera igual. Sólo es un error si se pidió ese destino.
             string description = $"{compiledCode.CSharpFullClassName}.{methodName}({irStage}): {exception.Message}";
-            Console.Error.WriteLine(requested ? description : $"Aviso: {description}");
+            Console.Error.WriteLine(requested ? description : $"Warning: {description}");
 
             if (requested)
             {
@@ -929,7 +937,7 @@ static void AppendTranspilationMethod(
         .AppendLine("                nameof(stage),")
         .AppendLine("                stage,")
         .AppendLine(
-            $"                \"Stage no soportado para {methodName}.\"),")
+            $"                \"Unsupported stage for {methodName}.\"),")
         .AppendLine("        };")
         .AppendLine("    }")
         .AppendLine();

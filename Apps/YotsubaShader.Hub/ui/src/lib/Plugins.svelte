@@ -18,6 +18,7 @@
     kni: { hue: '#2f7bff', logo: '/engines/kni.png', file: '.knifx' },
     fna: { hue: '#9a5cff', logo: '/engines/fna.png', file: '.fxb' },
     godot: { hue: '#37a2e0', logo: '/engines/godot.svg', file: '.gdshader' },
+    cuda: { hue: '#76b900', logo: '/engines/cuda.svg', file: '.cu' },
   };
 
   // Graphics APIs ship inside the compiler: they are shown for reference and cannot be installed or updated here.

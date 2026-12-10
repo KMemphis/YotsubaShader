@@ -136,8 +136,11 @@ def check_packages(feed: pathlib.Path, version: str, require_six_natives: bool) 
                     raise ValueError("tool package still bundles ShadowDusk assemblies; they belong to the plugins")
             if package_id.startswith("YotsubaShader.Extensions.") and package_id != "YotsubaShader.Extensions":
                 dependencies = {node.attrib["id"] for node in metadata.iter() if node.tag.endswith("dependency")}
-                # The Godot plugin translates through SPIRV-Cross to .gdshader text: it has no ShadowDusk dependency.
-                if package_id != "YotsubaShader.Extensions.Godot" and "YotsubaShader.ShadowDusk.Compiler" not in dependencies:
+                # The Godot plugin translates through SPIRV-Cross to .gdshader text, and CUDA uses SlangShaderSharp.
+                if package_id == "YotsubaShader.Extensions.CUDA":
+                    if "SlangShaderSharp" not in dependencies:
+                        raise ValueError(f"{package_id}: must depend on SlangShaderSharp")
+                elif package_id != "YotsubaShader.Extensions.Godot" and "YotsubaShader.ShadowDusk.Compiler" not in dependencies:
                     raise ValueError(f"{package_id}: must depend on YotsubaShader.ShadowDusk.Compiler")
     print(f"Verified {len(PACKAGES)} packages" + (" and native assets for all six RIDs" if require_six_natives else ""))
 
@@ -148,7 +151,7 @@ def smoke(executable: pathlib.Path, project: pathlib.Path) -> None:
     help_result = subprocess.run(
         [str(executable), "--help"], capture_output=True, text=True, timeout=30,
         check=True)
-    if "Uso:" not in help_result.stdout:
+    if "Usage:" not in help_result.stdout:
         raise ValueError("CLI help output is missing")
     targets = {
         "spirv": ".spv",

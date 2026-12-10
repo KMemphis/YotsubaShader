@@ -99,8 +99,8 @@ internal static unsafe partial class NagaWgsl
         if (CombinedSamplerNames(spirv) is { Count: > 0 } combined)
         {
             throw new InvalidOperationException(
-                $"WGSL no tiene texturas con el sampler incluido (sampler2D de GLSL): {string.Join(", ", combined)}. " +
-                "Declara la textura y el sampler por separado (Texture2D y SamplerState en el estilo HLSL).");
+                $"WGSL does not support combined texture-samplers (GLSL sampler2D): {string.Join(", ", combined)}. " +
+                "Declare the texture and sampler separately (HLSL-style Texture2D and SamplerState).");
         }
 
         byte* output = null;
@@ -117,8 +117,8 @@ internal static unsafe partial class NagaWgsl
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
         {
             throw new InvalidOperationException(
-                $"No se encontró la biblioteca nativa de naga para {RuntimeInformation.RuntimeIdentifier}. " +
-                "Compila Core/YotsubaShader.Compiler.CLI/Native/naga con cargo, o define YOTSUBA_NAGA_PATH.",
+                $"Native naga library not found for {RuntimeInformation.RuntimeIdentifier}. " +
+                "Build Core/YotsubaShader.Compiler.CLI/Native/naga with cargo, or set YOTSUBA_NAGA_PATH.",
                 exception);
         }
 
@@ -128,7 +128,7 @@ internal static unsafe partial class NagaWgsl
 
             return status == 0
                 ? text
-                : throw new InvalidOperationException($"naga no pudo convertir el SPIR-V a WGSL: {text}");
+                : throw new InvalidOperationException($"naga failed to convert SPIR-V to WGSL: {text}");
         }
         finally
         {

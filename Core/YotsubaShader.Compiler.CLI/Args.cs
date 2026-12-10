@@ -111,7 +111,7 @@ public sealed class Args
     {
         if (args.Length == 0)
         {
-            throw new CliUsageException("Falta un comando. Usa: yotsuba compile <proyecto.csproj>.");
+            throw new CliUsageException("Missing command. Usage: yotsuba compile <project.csproj>.");
         }
 
         Command = ParseCommand(args[0]);
@@ -139,13 +139,13 @@ public sealed class Args
                     if (argument.StartsWith("--", StringComparison.Ordinal))
                     {
                         throw new CliUsageException(
-                            $"Opción desconocida '{argument}'.");
+                            $"Unknown option '{argument}'.");
                     }
 
                     if (projectPath is not null)
                     {
                         throw new CliUsageException(
-                            $"Sólo se admite un proyecto. El valor extra es '{argument}'.");
+                            $"Only one project is supported. Extra value: '{argument}'.");
                     }
 
                     projectPath = argument;
@@ -156,13 +156,13 @@ public sealed class Args
         if (projectPath is null)
         {
             throw new CliUsageException(
-                "Falta el proyecto .csproj.");
+                "Missing .csproj project.");
         }
 
         if (targets.Count == 0 && pluginTargets.Count == 0)
         {
             throw new CliUsageException(
-                "Debes indicar al menos un --target.");
+                "You must specify at least one --target.");
         }
 
         ProjectPath = Path.GetFullPath(projectPath);
@@ -170,7 +170,7 @@ public sealed class Args
         string projectDirectory =
             Path.GetDirectoryName(ProjectPath)
             ?? throw new CliUsageException(
-                $"No se pudo resolver el directorio de '{projectPath}'.");
+                $"Could not resolve the directory for '{projectPath}'.");
 
         OutputDirectory = Path.GetFullPath(
             outputDirectory ?? "artifacts",
@@ -186,7 +186,7 @@ public sealed class Args
             if (group.Count() > 1 && group.Any(request => request.Version is null))
             {
                 throw new CliUsageException(
-                    $"El destino '{group.Key}' se pidió con y sin versión; indica la versión en todas las peticiones.");
+                    $"Target '{group.Key}' was requested both with and without a version; specify the version on every request.");
             }
         }
 
@@ -195,7 +195,7 @@ public sealed class Args
             Targets.GroupBy(request => request.Target).FirstOrDefault(group => group.Count() > 1) is { } repeated)
         {
             throw new CliUsageException(
-                $"'add' genera un solo método por destino; pide una sola versión de '{repeated.Key.ToString().ToLowerInvariant()}'.");
+                $"'add' generates a single method per target; request only one version of '{repeated.Key.ToString().ToLowerInvariant()}'.");
         }
 
         PluginTargets = pluginTargets
@@ -208,7 +208,7 @@ public sealed class Args
             ? Command.Compile
             : value.Equals("add", StringComparison.OrdinalIgnoreCase) ?
                 Command.Add:
-            throw new CliUsageException($"Comando desconocido '{value}'.");
+            throw new CliUsageException($"Unknown command '{value}'.");
 
     private static void AddTarget(
         string value,
@@ -235,7 +235,7 @@ public sealed class Args
         if (versionText is not null)
         {
             throw new CliUsageException(
-                $"El destino '{targetName}' no admite versión. Se puede usar con: spirv, glsl, gles, msl, hlsl.");
+                $"Target '{targetName}' does not support a version. Supported with: spirv, glsl, gles, msl, hlsl.");
         }
 
         string name = value.ToLowerInvariant() switch
@@ -243,13 +243,14 @@ public sealed class Args
             "mgfx" => "monogame",
             "kni-webgl" => "kni",
             "gdshader" => "godot",
+            "ptx" => "cuda",
             var other => other
         };
 
         if (name.Length == 0 ||
             !name.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.'))
         {
-            throw new CliUsageException($"Target desconocido '{value}'.");
+            throw new CliUsageException($"Unknown target '{value}'.");
         }
 
         pluginTargets.Add(name);
@@ -270,7 +271,7 @@ public sealed class Args
             parts.Length is < 1 or > 3 ||
             !parts.All(part => part.Length != 0 && part.All(char.IsAsciiDigit)))
         {
-            throw new CliUsageException($"Versión inválida '{text}' para el destino '{target}'.");
+            throw new CliUsageException($"Invalid version '{text}' for target '{target}'.");
         }
 
         int[] numbers = parts.Select(int.Parse).ToArray();
@@ -282,7 +283,7 @@ public sealed class Args
                 if (numbers.Length != 2 || numbers[0] != 1 || numbers[1] < 3 || numbers[1] > 6)
                 {
                     throw new CliUsageException(
-                        $"SPIR-V '{text}' no está soportado. Versiones: 1.3 (Vulkan 1.1), 1.4, 1.5 (Vulkan 1.2) y 1.6 (Vulkan 1.3).");
+                        $"SPIR-V '{text}' is not supported. Supported versions: 1.3 (Vulkan 1.1), 1.4, 1.5 (Vulkan 1.2), and 1.6 (Vulkan 1.3).");
                 }
 
                 return new ShaderVersion(1, numbers[1], 0, (uint)(numbers[0] * 100 + numbers[1] * 10), $"1.{numbers[1]}");
@@ -300,7 +301,7 @@ public sealed class Args
                 if (!allowed.Contains(number))
                 {
                     throw new CliUsageException(
-                        $"{(target == ShaderTarget.Glsl ? "GLSL" : "GLSL ES")} '{text}' no está soportado. Versiones: {string.Join(", ", allowed)}.");
+                        $"{(target == ShaderTarget.Glsl ? "GLSL" : "GLSL ES")} '{text}' is not supported. Supported versions: {string.Join(", ", allowed)}.");
                 }
 
                 return new ShaderVersion(number / 100, number / 10 % 10, number % 10, (uint)number, number.ToString());
@@ -314,7 +315,7 @@ public sealed class Args
 
                 if (major < 1 || major > 4)
                 {
-                    throw new CliUsageException($"MSL '{text}' no está soportado. Versiones: 1.0 a 4.x (p. ej. 2.4, 3.1).");
+                    throw new CliUsageException($"MSL '{text}' is not supported. Supported versions: 1.0 to 4.x (e.g. 2.4, 3.1).");
                 }
 
                 return new ShaderVersion(major, minor, patch, 0, $"{major}.{minor}" + (patch != 0 ? $".{patch}" : string.Empty));
@@ -329,14 +330,14 @@ public sealed class Args
                 if (!allowed.Contains(model))
                 {
                     throw new CliUsageException(
-                        $"HLSL SM '{text}' no está soportado. Modelos: 3.0, 4.0, 4.1, 5.0, 5.1, 6.0 a 6.8 (o 30, 40, 41, 50, 51, 60...).");
+                        $"HLSL SM '{text}' is not supported. Supported models: 3.0, 4.0, 4.1, 5.0, 5.1, 6.0 to 6.8 (or 30, 40, 41, 50, 51, 60...).");
                 }
 
                 return new ShaderVersion(model / 10, model % 10, 0, (uint)model, $"{model / 10}.{model % 10}");
             }
 
             default:
-                throw new CliUsageException($"El destino '{target}' no admite versión.");
+                throw new CliUsageException($"Target '{target}' does not support a version.");
         }
     }
 
@@ -368,7 +369,7 @@ public sealed class Args
             args[index].StartsWith("--", StringComparison.Ordinal))
         {
             throw new CliUsageException(
-                $"La opción '{option}' requiere un valor.");
+                $"Option '{option}' requires a value.");
         }
 
         return args[index];

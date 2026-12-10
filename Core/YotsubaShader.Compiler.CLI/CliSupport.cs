@@ -96,7 +96,7 @@ internal static class ProjectRestore
 
     public static async Task<bool> RestoreAsync(string projectPath, string? msbuildPath, CancellationToken token)
     {
-        Console.Error.WriteLine($"Restaurando {Path.GetFileName(projectPath)} (dotnet restore)...");
+        Console.Error.WriteLine($"Restoring {Path.GetFileName(projectPath)} (dotnet restore)...");
 
         var start = new ProcessStartInfo(FindDotnet(msbuildPath))
         {
@@ -121,7 +121,7 @@ internal static class ProjectRestore
         try
         {
             using Process process = Process.Start(start)
-                                    ?? throw new InvalidOperationException("no se pudo iniciar dotnet");
+                                    ?? throw new InvalidOperationException("could not start dotnet");
             Task<string> output = process.StandardOutput.ReadToEndAsync(token);
             Task<string> error = process.StandardError.ReadToEndAsync(token);
             await process.WaitForExitAsync(token);
@@ -135,10 +135,10 @@ internal static class ProjectRestore
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Console.Error.WriteLine($"No se pudo ejecutar dotnet restore: {exception.Message}");
+            Console.Error.WriteLine($"Could not run dotnet restore: {exception.Message}");
         }
 
-        Console.Error.WriteLine($"El proyecto no se pudo restaurar. Ejecuta 'dotnet restore \"{projectPath}\"' y vuelve a intentarlo.");
+        Console.Error.WriteLine($"The project could not be restored. Run 'dotnet restore \"{projectPath}\"' and try again.");
         return false;
     }
 
@@ -185,7 +185,7 @@ internal static class GeneratedAccessors
     private static readonly string[] KnownNames =
     [
         ClassName, "ToSpirV", "ToHlsl", "ToGlsl", "ToGlslEs", "ToMSL", "ToWgsl",
-        "ToMGFX", "ToKNIWebGL_FX", "ToFNA_FX", "ToGodotShader", "MonoGamePlatform", "GodotShaderType"
+        "ToMGFX", "ToKNIWebGL_FX", "ToFNA_FX", "ToGodotShader", "ToCUDA_PTX", "MonoGamePlatform", "GodotShaderType"
     ];
 
     // Miembro, tipo o nombre inexistente; método de extensión sobre otro tipo.
@@ -254,10 +254,10 @@ internal static class PluginErrors
     public static string Describe(Exception exception) => exception switch
     {
         MissingMethodException or MissingFieldException or TypeLoadException or FileNotFoundException or FileLoadException =>
-            $"{exception.Message} (el plugin no es compatible con esta versión del CLI {CliVersion.Informational}; " +
-            "ejecuta 'yotsuba plugin update' o actualiza el CLI)",
+            $"{exception.Message} (the plugin is not compatible with this CLI version {CliVersion.Informational}; " +
+            "run 'yotsuba plugin update' or update the CLI)",
         DllNotFoundException or BadImageFormatException =>
-            $"{exception.Message} (faltan las bibliotecas nativas del plugin para {System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier})",
+            $"{exception.Message} (missing native plugin libraries for {System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier})",
         _ => exception.Message
     };
 }

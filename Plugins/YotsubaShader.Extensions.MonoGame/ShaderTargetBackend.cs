@@ -9,7 +9,7 @@ public sealed class MonoGameTargetBackend : IShaderTargetBackend
         if (!Enum.IsDefined(typeof(MonoGamePlatform), options))
         {
             throw new ArgumentOutOfRangeException(
-                nameof(options), options, "Plataforma de MonoGame no soportada.");
+                nameof(options), options, "Unsupported MonoGame platform.");
         }
 
         return shader.ToMGFX((MonoGamePlatform)options);
