@@ -295,7 +295,7 @@ The `godot` target translates the SPIR-V module to Godot Shading Language: `main
 | `gles` | `100`, `300`, `310`, `320` | `310` |
 | `msl` | `1.0` to `4.x`, as `major[.minor[.patch]]` (for example `2.4`, `3.1`) | `1.2` |
 | `hlsl` | Shader Model `3.0`, `4.0`, `4.1`, `5.0`, `5.1`, `6.0` to `6.8` (or `50`, `51`, `60`...) | `5.0` |
-| `cuda` | None (emits CUDA C++ for `Compute` stages via Slang) | `—` |
+| `cuda` | None (emits CUDA C++ for `Compute` stages) | `—` |
 
 ```bash
 yotsuba compile Game.csproj --target spirv:1.3 --target glsl:430 --target msl:2.4 --target hlsl:6.0 --target cuda
