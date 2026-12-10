@@ -263,7 +263,7 @@ YotsubaShader is backend-agnostic: the same C# shader can be compiled to every t
 
 | `--target` | Output | Accessor in `YotsubaShader.g.cs` |
 |---|---|---|
-| `spirv` (`spv`) | `Shader.spv`, one SPIR-V binary per shader, without the `SPV_GOOGLE_*` extensions (they only carry HLSL semantics for the HLSL translation, which keeps using them internally) | `ToSpirV()` |
+| `spirv` (`spv`) | `Shader.spv`, one SPIR-V binary per shader. | `ToSpirV()` |
 | `hlsl` | `Shader.<Stage>.hlsl`, one file per stage | `ToHlsl(Stage)` |
 | `glsl` | `Shader.<Stage>.glsl`, one file per stage | `ToGlsl(Stage)` |
 | `gles` (`glsles`) | `Shader.<Stage>.gles`, one file per stage | `ToGlslEs(Stage)` |
