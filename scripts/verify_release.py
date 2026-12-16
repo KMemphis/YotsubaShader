@@ -38,7 +38,7 @@ PACKAGES = (
 # Every YotsubaShader.Extensions* project is packed by pack_release.sh.
 PACKAGES += tuple(sorted(
     path.name
-    for path in pathlib.Path(__file__).resolve().parent.parent.joinpath("Plugins").glob("YotsubaShader.Extensions*")
+    for path in pathlib.Path(__file__).resolve().parent.parent.glob("YotsubaShader.Extensions*")
     if (path / f"{path.name}.csproj").is_file()
 ))
 

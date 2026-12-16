@@ -254,7 +254,7 @@ Here the input semantics use the HLSL-style names, and `Lighting.Material` is bo
 The repository includes a CLI for builds, CI, and content tools. It opens the supplied `.csproj`, discovers shader entry points marked with `[ShaderStage]`, compiles them, and writes the selected targets to the output directory.
 
 ```bash
-dotnet run --project Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj -- \
+dotnet run --project YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj -- \
   compile Game.Graphics.csproj \
   --target spirv \
   --output artifacts/
@@ -276,13 +276,13 @@ YotsubaShader is backend-agnostic: the same C# shader can be compiled to every t
 | `fna` | `Shader.fxb`, one binary per shader | `ToFNA_FX()` |
 | `godot` (`gdshader`) | `Shader.<type>.gdshader`, one text file per Godot shader type (`spatial`, `canvasitem`) | `ToGodotShader(GodotShaderType)`, returns `string` |
 
-The `spirv`, `hlsl`, `glsl`, `gles`, `msl`, and `cpp` targets come from the SPIR-V module through YotsubaShaderCross. The `mgfx`, `kni`, and `fna` targets produce a compiled effect for the MonoGame, KNI, and FNA content pipelines through [ShadowDusk](ThirdParty/ShadowDusk): they write one binary per shader instead of one file per stage. The `cuda` target compiles `Compute` stages from HLSL to CUDA C++ through Slang.
+The `spirv`, `hlsl`, `glsl`, `gles`, `msl`, and `cpp` targets come from the SPIR-V module through YotsubaShaderCross. The `mgfx`, `kni`, and `fna` targets produce a compiled effect for the MonoGame, KNI, and FNA content pipelines through [ShadowDusk](ShadowDusk): they write one binary per shader instead of one file per stage. The `cuda` target compiles `Compute` stages from HLSL to CUDA C++ through Slang.
 
-The `mgfx`, `kni`, and `fna` targets compile the vertex and fragment stages through ShadowDusk, which needs its native DXC and vkd3d-shader libraries. They are not in the repository: run `ThirdParty/ShadowDusk/tools/restore.sh` once (it downloads them and verifies their SHA-256) before using them. If one binary fails to compile, the CLI reports the reason, keeps going with the others, and exits with code 1. Loading and rendering the generated effects is exercised by the load tests in `Examples/` (MonoGame, KNI, and FNA); CI runs the MonoGame and KNI ones on Linux. The current compiler path covers the `Vertex`, `Fragment`, and `Compute` stages and the supported subset of shader-body operations.
+The `mgfx`, `kni`, and `fna` targets compile the vertex and fragment stages through ShadowDusk, which needs its native DXC and vkd3d-shader libraries. They are not in the repository: run `ShadowDusk/tools/restore.sh` once (it downloads them and verifies their SHA-256) before using them. If one binary fails to compile, the CLI reports the reason, keeps going with the others, and exits with code 1. Loading and rendering the generated effects is exercised by the load tests in `examples/` (MonoGame, KNI, and FNA); CI runs the MonoGame and KNI ones on Linux. The current compiler path covers the `Vertex`, `Fragment`, and `Compute` stages and the supported subset of shader-body operations.
 
 `mgfx`, `kni`, `fna` and `godot` come from plugins (`YotsubaShader.Extensions.*` NuGet packages). The CLI installs each one into `~/.yotsuba/plugins` (or `$YOTSUBA_HOME/plugins`) the first time it is used, together with its dependencies and the native libraries for the current platform; `yotsuba plugin list | install | update | remove` manages them by hand. The version installed is the newest one with the same major and minor version as the CLI and not newer than it, because a plugin built against a newer `YotsubaShader.Extensions` does not load in an older CLI. When the installed plugin already has the CLI's version no network request is made, and without a connection the installed copy is used. Several `yotsuba` processes (a parallel build) can install plugins at the same time: they wait for each other.
 
-The `godot` target translates the SPIR-V module to Godot Shading Language: `main` becomes `vertex()` and `fragment()`, vertex inputs map to `VERTEX`, `NORMAL`, `UV`, `UV2` and `COLOR` by semantic, vertex outputs become `varying`s, `SV_Target0` is written to `ALBEDO`/`ALPHA` (`spatial`, emitted with `render_mode unshaded, cull_disabled`) or `COLOR` (`canvas_item`), and `[Uniform]` structs become one `uniform` per field named `<Field>_<Member>`. It has no ShadowDusk dependency. Compute shaders, storage buffers, several render targets and built-ins without a Godot counterpart are reported as errors for that file. The plugin also ships an editor addon (`addons/yotsubashader`) that regenerates the `.gdshader` files whenever the project is built; see `Plugins/YotsubaShader.Extensions.Godot/addon/README.md`.
+The `godot` target translates the SPIR-V module to Godot Shading Language: `main` becomes `vertex()` and `fragment()`, vertex inputs map to `VERTEX`, `NORMAL`, `UV`, `UV2` and `COLOR` by semantic, vertex outputs become `varying`s, `SV_Target0` is written to `ALBEDO`/`ALPHA` (`spatial`, emitted with `render_mode unshaded, cull_disabled`) or `COLOR` (`canvas_item`), and `[Uniform]` structs become one `uniform` per field named `<Field>_<Member>`. It has no ShadowDusk dependency. Compute shaders, storage buffers, several render targets and built-ins without a Godot counterpart are reported as errors for that file. The plugin also ships an editor addon (`addons/yotsubashader`) that regenerates the `.gdshader` files whenever the project is built; see `YotsubaShader.Extensions.Godot/addon/README.md`.
 
 ### Choosing the output language version
 
@@ -312,14 +312,14 @@ yotsuba compile Game.csproj --target spirv:1.3 --target glsl:430 --target msl:2.
 
 `--target wgsl` writes `Shader.wgsl` for each shader class, containing every entry point. It converts the compiled SPIR-V with [naga](https://github.com/gfx-rs/wgpu/tree/trunk/naga), which is native code (Rust), so it is a dependency of the CLI only: the compiler library (`YotsubaShader.Compiler.Library`) stays pure C# and does not emit WGSL. The `SPV_GOOGLE_*` extensions and the decorations they add are removed before the conversion, since naga rejects them, and `OpCopyLogical` is rewritten with instructions naga knows. Read-only buffers (`StructuredBuffer<T>`, `ImmutableArray<T>`, `storage(read)`...) become `var<storage, read>`, which WebGPU requires in the vertex stage. What WGSL cannot express is reported for that shader: built-ins such as `BaseVertex` or `SV_SamplePosition`, and copying a whole struct that has a field used with atomics (WGSL makes that field `atomic<u32>`).
 
-The native library is looked up in `runtimes/<rid>/native/` next to the CLI (or in the path given by `YOTSUBA_NAGA_PATH`). Release builds ship it for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64`; the sources are in `Core/YotsubaShader.Compiler.CLI/Native/naga` and `Native/naga/build.sh` builds the one for the current machine (requires a Rust toolchain). `wgsl` does not take a version.
+The native library is looked up in `runtimes/<rid>/native/` next to the CLI (or in the path given by `YOTSUBA_NAGA_PATH`). Release builds ship it for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64`; the sources are in `YotsubaShader.Compiler.CLI/Native/naga` and `Native/naga/build.sh` builds the one for the current machine (requires a Rust toolchain). `wgsl` does not take a version.
 
 ### Generated project accessors
 
 Use the `add` command when the project should contain a visible generated C# file instead of only external shader artifacts:
 
 ```bash
-dotnet run --project Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj -- \
+dotnet run --project YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj -- \
   add Game.Graphics.csproj \
   --target spirv
 ```
@@ -385,7 +385,7 @@ dotnet build YotsubaShader.sln
 The example project contains `BasicColorShader`, a representative vertex, fragment, and compute shader. Building the project also invokes the current CLI `add` hook and regenerates its project-local `YotsubaShader.g.cs` file:
 
 ```bash
-dotnet build Examples/YotsubaShader.Example/YotsubaShader.Example.csproj
+dotnet build YotsubaShader.Example/YotsubaShader.Example.csproj
 ```
 
 To create external `.spv`, HLSL, GLSL, GLSL ES, MSL, or C++ artifacts, invoke the CLI with `compile` and the targets you need. The low-level `SpirVModule` API remains available for explicit module construction; it is separate from the C# shader compilation path.

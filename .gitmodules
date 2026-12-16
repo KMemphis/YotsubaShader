@@ -1,7 +1,7 @@
 [submodule "YotsubaShaderCross"]
-	path = Core/ShaderCross/YotsubaShaderCross
+	path = YotsubaShaderCross
 	url = https://github.com/KMemphis/YotsubaShaderCross.git
 	branch = master
 [submodule "ShadowDusk"]
-	path = ThirdParty/ShadowDusk
+	path = ShadowDusk
 	url = https://github.com/KMemphis/YotsubaShader-ShadowDusk.git

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'Core/YotsubaShader.Compiler.CLI/Native/naga/**'
+      - 'YotsubaShader.Compiler.CLI/Native/naga/**'
       - '.github/workflows/naga-native.yml'
 
 permissions:
@@ -32,13 +32,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: Core/YotsubaShader.Compiler.CLI/Native/naga
+          workspaces: YotsubaShader.Compiler.CLI/Native/naga
       - name: Build
         shell: bash
-        working-directory: Core/YotsubaShader.Compiler.CLI/Native/naga
+        working-directory: YotsubaShader.Compiler.CLI/Native/naga
         run: ./build.sh '${{ matrix.rid }}'
       - uses: actions/upload-artifact@v4
         with:
           name: naga-${{ matrix.rid }}
-          path: Core/YotsubaShader.Compiler.CLI/Native/naga/runtimes/${{ matrix.rid }}/native/*
+          path: YotsubaShader.Compiler.CLI/Native/naga/runtimes/${{ matrix.rid }}/native/*
           if-no-files-found: error

@@ -1,6 +1,6 @@
 # El analizador de YotsubaShader frente a los compiladores de cada API
 
-Resumen de la revisión del analizador (`Core/Analyzers`, YotsubaShader 0.9.5) cruzada con las listas de errores de Vulkan, DXC, FXC y naga.
+Resumen de la revisión del analizador (`Analyzers`, YotsubaShader 0.9.5) cruzada con las listas de errores de Vulkan, DXC, FXC y naga.
 El detalle completo, con los casos concretos de cada API, está en [`ApiErrors/REPORT.md`](ApiErrors/REPORT.md).
 
 ## Cómo modela las APIs el analizador

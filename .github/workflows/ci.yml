@@ -41,15 +41,15 @@ jobs:
       # They must be restored BEFORE building so the build copies them next to the CLI
       # (the mgfx / kni / fna targets need them).
       - name: Restore ShadowDusk natives
-        run: bash ThirdParty/ShadowDusk/tools/restore.sh
+        run: bash ShadowDusk/tools/restore.sh
 
       - name: Restore
-        run: dotnet restore Examples/YotsubaShader.Example/YotsubaShader.Example.csproj
+        run: dotnet restore YotsubaShader.Example/YotsubaShader.Example.csproj
 
       # The Example project's post-build step also runs the CLI (`add`); it is
       # disabled here so the CLI is exercised explicitly in the next steps.
       - name: Build
-        run: dotnet build Examples/YotsubaShader.Example/YotsubaShader.Example.csproj --configuration Release --no-restore -p:CompileYotsubaShaders=false
+        run: dotnet build YotsubaShader.Example/YotsubaShader.Example.csproj --configuration Release --no-restore -p:CompileYotsubaShaders=false
 
       - name: Datos del MCP (referencia de learn y ejemplos)
         uses: ./.github/actions/mcp-data
@@ -57,20 +57,20 @@ jobs:
           token: ${{ secrets.WEB_REPO_TOKEN }}
 
       - name: Build CLI
-        run: dotnet build Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj --configuration Release
+        run: dotnet build YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj --configuration Release
 
       - name: Test the MCP server (yotsuba mcp)
-        run: dotnet test Core/YotsubaShader.Mcp.Tests/YotsubaShader.Mcp.Tests.csproj --configuration Release
+        run: dotnet test YotsubaShader.Mcp.Tests/YotsubaShader.Mcp.Tests.csproj --configuration Release
 
       - name: Smoke the MCP server over stdio
         run: >
-          python3 scripts/mcp_smoke.py dotnet run --project Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj
+          python3 scripts/mcp_smoke.py dotnet run --project YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj
           --configuration Release --no-build -- mcp
 
       - name: Run CLI against the example (compile)
         run: >
-          dotnet run --project Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj --configuration Release --no-build --
-          compile Examples/YotsubaShader.Example/YotsubaShader.Example.csproj
+          dotnet run --project YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj --configuration Release --no-build --
+          compile YotsubaShader.Example/YotsubaShader.Example.csproj
           --target spirv --target hlsl --target glsl --target gles --target msl --target cpp
           --output "$RUNNER_TEMP/compiled-shaders"
 
@@ -82,17 +82,17 @@ jobs:
 
       - name: Run CLI against the example (add)
         run: >
-          dotnet run --project Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj --configuration Release --no-build --
-          add Examples/YotsubaShader.Example/YotsubaShader.Example.csproj
+          dotnet run --project YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj --configuration Release --no-build --
+          add YotsubaShader.Example/YotsubaShader.Example.csproj
           --target spirv --target hlsl --target glsl --target gles --target msl --target cpp
           --output "$RUNNER_TEMP/compiled-shaders-add"
 
       - name: Test
-        run: dotnet test Examples/YotsubaShader.Example/YotsubaShader.Example.csproj --configuration Release --no-restore -p:CompileYotsubaShaders=false --logger "trx;LogFileName=test-results.trx" --results-directory test-results
+        run: dotnet test YotsubaShader.Example/YotsubaShader.Example.csproj --configuration Release --no-restore -p:CompileYotsubaShaders=false --logger "trx;LogFileName=test-results.trx" --results-directory test-results
 
       - name: Build every Extensions project
         run: |
-          for project in Plugins/YotsubaShader.Extensions*/YotsubaShader.Extensions*.csproj; do
+          for project in YotsubaShader.Extensions*/YotsubaShader.Extensions*.csproj; do
             dotnet build "$project" --configuration Release
           done
 
@@ -131,7 +131,7 @@ jobs:
           dotnet tool install YotsubaShader.Compiler.CLI --tool-path "$RUNNER_TEMP/yotsuba-tool" \
             --add-source "$RUNNER_TEMP/nupkg" --version 0.1.0
           python3 scripts/verify_release.py smoke "$RUNNER_TEMP/yotsuba-tool/yotsuba" \
-            Examples/YotsubaShader.Example/YotsubaShader.Example.csproj
+            YotsubaShader.Example/YotsubaShader.Example.csproj
           # The MCP content is embedded in the package: the installed tool must serve it.
           python3 scripts/mcp_smoke.py "$RUNNER_TEMP/yotsuba-tool/yotsuba" mcp
 
@@ -145,16 +145,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 libopenal1 libsdl2-2.0-0
 
       - name: Build MonoGame example
-        run: dotnet build Examples/MonoGame.LoadTest/MonoGame.LoadTest.csproj --configuration Release
+        run: dotnet build examples/MonoGame.LoadTest/MonoGame.LoadTest.csproj --configuration Release
 
       - name: Run MonoGame example (load MGFX)
-        run: xvfb-run -a -s "-screen 0 1280x720x24" dotnet run --no-build --configuration Release --project Examples/MonoGame.LoadTest/MonoGame.LoadTest.csproj
+        run: xvfb-run -a -s "-screen 0 1280x720x24" dotnet run --no-build --configuration Release --project examples/MonoGame.LoadTest/MonoGame.LoadTest.csproj
 
       - name: Build KNI example
-        run: dotnet build Examples/KNI.LoadTest/KNI.LoadTest.csproj --configuration Release
+        run: dotnet build examples/KNI.LoadTest/KNI.LoadTest.csproj --configuration Release
 
       - name: Run KNI example (load effect)
-        run: xvfb-run -a -s "-screen 0 1280x720x24" dotnet run --no-build --configuration Release --project Examples/KNI.LoadTest/KNI.LoadTest.csproj
+        run: xvfb-run -a -s "-screen 0 1280x720x24" dotnet run --no-build --configuration Release --project examples/KNI.LoadTest/KNI.LoadTest.csproj
 
       - name: Cache FNA native libraries
         id: fnalibs
@@ -180,10 +180,10 @@ jobs:
           cp -a "$RUNNER_TEMP"/fna3d-build/libFNA3D.so* "$HOME/fnalibs/lib/"
 
       - name: Build FNA example
-        run: dotnet build Examples/FNA.LoadTest/FNA.LoadTest.csproj --configuration Release
+        run: dotnet build examples/FNA.LoadTest/FNA.LoadTest.csproj --configuration Release
 
       - name: Run FNA example (load effect)
-        run: LD_LIBRARY_PATH="$HOME/fnalibs/lib" xvfb-run -a -s "-screen 0 1280x720x24" dotnet run --no-build --configuration Release --project Examples/FNA.LoadTest/FNA.LoadTest.csproj
+        run: LD_LIBRARY_PATH="$HOME/fnalibs/lib" xvfb-run -a -s "-screen 0 1280x720x24" dotnet run --no-build --configuration Release --project examples/FNA.LoadTest/FNA.LoadTest.csproj
 
       - name: Upload compiled shaders
         if: always()
@@ -230,11 +230,11 @@ jobs:
       - name: Restore native dependencies on Unix
         if: runner.os != 'Windows'
         shell: bash
-        run: bash ThirdParty/ShadowDusk/tools/restore.sh
+        run: bash ShadowDusk/tools/restore.sh
       - name: Restore native dependencies on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./ThirdParty/ShadowDusk/tools/restore.ps1
+        run: ./ShadowDusk/tools/restore.ps1
       - name: Datos del MCP (referencia de learn y ejemplos)
         uses: ./.github/actions/mcp-data
         with:
@@ -243,9 +243,9 @@ jobs:
       - name: Publish and run outside checkout
         shell: bash
         run: |
-          dotnet build Examples/YotsubaShader.Example/YotsubaShader.Example.csproj \
+          dotnet build YotsubaShader.Example/YotsubaShader.Example.csproj \
             -c Release -p:CompileYotsubaShaders=false
-          dotnet publish Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj \
+          dotnet publish YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj \
             -c Release -r '${{ matrix.rid }}' --self-contained \
             -p:RestoreLockedMode=false -o 'publish/${{ matrix.rid }}'
           mkdir -p "$RUNNER_TEMP/yotsuba-${{ matrix.rid }}"
@@ -256,7 +256,7 @@ jobs:
             exe="$RUNNER_TEMP/yotsuba-${{ matrix.rid }}/YotsubaShader.Compiler.CLI"
             chmod +x "$exe"
           fi
-          python scripts/verify_release.py smoke "$exe" Examples/YotsubaShader.Example/YotsubaShader.Example.csproj
+          python scripts/verify_release.py smoke "$exe" YotsubaShader.Example/YotsubaShader.Example.csproj
           python scripts/mcp_smoke.py "$exe" mcp
 
   plugin-smoke:
@@ -291,15 +291,15 @@ jobs:
       - name: Restore native dependencies on Unix
         if: runner.os != 'Windows'
         shell: bash
-        run: bash ThirdParty/ShadowDusk/tools/restore.sh
+        run: bash ShadowDusk/tools/restore.sh
       - name: Restore native dependencies on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./ThirdParty/ShadowDusk/tools/restore.ps1
+        run: ./ShadowDusk/tools/restore.ps1
       - name: Publish the CLI for ${{ matrix.rid }}
         shell: bash
         run: |
-          dotnet publish Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj \
+          dotnet publish YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj \
             -c Release -r '${{ matrix.rid }}' --self-contained \
             -p:RestoreLockedMode=false -o 'publish/${{ matrix.rid }}'
       - name: Build the smoke shader project (the CLI reads the referenced projects' builds)
@@ -324,7 +324,7 @@ jobs:
 
   api-conformance:
     name: Graphics API conformance (${{ matrix.name }})
-    # Every `Target` has a profile (Core/Analyzers/YotsubaShader.IDE.Analyzer/GraphicsApi). This compiles one tiny
+    # Every `Target` has a profile (YotsubaShader.IDE.Analyzer/GraphicsApi). This compiles one tiny
     # shader per feature at each API's language version and runs the real validator, so what the analyzer says each
     # API version has or lacks is checked against spirv-val, glslang, naga, DXC and the Metal compiler.
     # A feature that must work and fails is an error; one that must fail and passes is an error where the validator
@@ -350,7 +350,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Restore ShadowDusk natives
-        run: bash ThirdParty/ShadowDusk/tools/restore.sh
+        run: bash ShadowDusk/tools/restore.sh
       - name: Install SPIR-V and GLSL validators
         if: runner.os == 'Linux'
         run: |
@@ -369,23 +369,23 @@ jobs:
       - name: Build the naga native (the CLI needs it for --target wgsl)
         if: runner.os == 'Linux'
         # The natives are not committed; naga-native.yml builds one per RID. The macOS job does not generate WGSL.
-        run: bash Core/YotsubaShader.Compiler.CLI/Native/naga/build.sh linux-x64
+        run: bash YotsubaShader.Compiler.CLI/Native/naga/build.sh linux-x64
       - name: Install the Metal toolchain
         if: runner.os == 'macOS'
         # Without it the script reports the Metal results as unverified (warnings) instead of failing.
         run: sudo xcodebuild -downloadComponent MetalToolchain || echo "::warning::Metal toolchain unavailable"
       - name: Build the CLI
-        run: dotnet build Core/YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj
+        run: dotnet build YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj
       - name: Build the witness shaders
         run: dotnet build scripts/conformance/ApiConformance/ApiConformance.csproj
       - name: Export what each profile promises
         env:
           YOTSUBA_API_MATRIX: ${{ runner.temp }}/api-matrix.json
-        run: dotnet test Core/Analyzers/YotsubaShader.IDE.Analyzer.Tests --filter Export_the_matrix
+        run: dotnet test YotsubaShader.IDE.Analyzer.Tests --filter Export_the_matrix
       - name: Compare with the real validators
         run: >
           python3 scripts/api_conformance.py
-          Core/YotsubaShader.Compiler.CLI/bin/Debug/net10.0/YotsubaShader.Compiler.CLI
+          YotsubaShader.Compiler.CLI/bin/Debug/net10.0/YotsubaShader.Compiler.CLI
           "$RUNNER_TEMP/api-matrix.json" --only '${{ matrix.only }}'
 
   # Yotsuba Shader Hub: the Svelte interface and the three .NET projects behind it (Hub, community server, shared contracts).
@@ -403,14 +403,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: Apps/YotsubaShader.Hub/ui/package-lock.json
+          cache-dependency-path: YotsubaShader.Hub/ui/package-lock.json
       - name: Interface (type check and build)
-        working-directory: Apps/YotsubaShader.Hub/ui
+        working-directory: YotsubaShader.Hub/ui
         run: |
           npm ci
           npx svelte-check
           npx vite build
       - name: Hub and community server
         run: |
-          dotnet build Apps/YotsubaShader.Hub/YotsubaShader.Hub.csproj -c Release
-          dotnet build Apps/YotsubaShader.Community/YotsubaShader.Community.csproj -c Release
+          dotnet build YotsubaShader.Hub/YotsubaShader.Hub.csproj -c Release
+          dotnet build YotsubaShader.Community/YotsubaShader.Community.csproj -c Release

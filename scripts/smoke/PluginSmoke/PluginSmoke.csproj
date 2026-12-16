@@ -9,7 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\Core\Syntax\YotsubaShader.GlslSyntax\YotsubaShader.GlslSyntax.csproj" />
+        <ProjectReference Include="..\..\..\YotsubaShader.GlslSyntax\YotsubaShader.GlslSyntax.csproj" />
     </ItemGroup>
 
 </Project>

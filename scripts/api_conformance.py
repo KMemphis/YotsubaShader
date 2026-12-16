@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks, for every graphics API version in `Target`, that what the analyzer promises matches what real tools say.
 
-The analyzer's per-API profiles (Core/Analyzers/YotsubaShader.IDE.Analyzer/GraphicsApi) state which features each
+The analyzer's per-API profiles (YotsubaShader.IDE.Analyzer/GraphicsApi) state which features each
 version has or lacks. This script compiles one tiny shader per feature (scripts/conformance/ApiConformance) with the
 CLI at that API's language version, runs the real validator for that language, and compares:
 
@@ -16,7 +16,7 @@ Mismatch rules:
                                            (the CLI succeeding is then the only evidence).
 
 Usage:
-  YOTSUBA_API_MATRIX=matrix.json dotnet test Core/Analyzers/YotsubaShader.IDE.Analyzer.Tests --filter Export_the_matrix
+  YOTSUBA_API_MATRIX=matrix.json dotnet test YotsubaShader.IDE.Analyzer.Tests --filter Export_the_matrix
   python3 scripts/api_conformance.py <cli-executable> matrix.json [--only Vulkan,OpenGL] [--keep DIR]
 """
 import argparse

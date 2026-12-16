@@ -1,6 +1,6 @@
 # Errores de los compiladores gráficos que el analizador de YotsubaShader no tiene
 
-Analizador examinado: `Core/Analyzers` del repo KMemphis/YotsubaShader, versión 0.9.5 (83 reglas YS, 33 perfiles de API).
+Analizador examinado: `Analyzers` del repo KMemphis/YotsubaShader, versión 0.9.5 (83 reglas YS, 33 perfiles de API).
 Fecha de las fuentes: 26-nov-2026.
 
 ## 1. Qué modela el analizador por API

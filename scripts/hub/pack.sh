@@ -24,7 +24,7 @@ exe="YotsubaShaderHub"
 
 publish="$repo/publish/hub-$rid"
 rm -rf "$publish"
-dotnet publish "$repo/Apps/YotsubaShader.Hub/YotsubaShader.Hub.csproj" \
+dotnet publish "$repo/YotsubaShader.Hub/YotsubaShader.Hub.csproj" \
   -c Release -r "$rid" --self-contained -p:Version="$version" -o "$publish"
 mkdir -p "$publish/content"
 tar -C "$content" -cf - . | tar -C "$publish/content" -xf -
@@ -49,9 +49,9 @@ if [[ -n "${GH_TOKEN:-}" ]]; then
     || echo "No earlier Hub package to build deltas from."
 fi
 case "$rid" in
-  win-*) icon="$repo/Apps/YotsubaShader.Hub/Assets/icon/icon.ico" ;;
-  osx-*) icon="$repo/Apps/YotsubaShader.Hub/Assets/icon/icon.icns" ;;
-  *)     icon="$repo/Apps/YotsubaShader.Hub/Assets/icon/icon.png" ;;
+  win-*) icon="$repo/YotsubaShader.Hub/Assets/icon/icon.ico" ;;
+  osx-*) icon="$repo/YotsubaShader.Hub/Assets/icon/icon.icns" ;;
+  *)     icon="$repo/YotsubaShader.Hub/Assets/icon/icon.png" ;;
 esac
 
 # macOS: without a signature that covers the whole bundle, an app downloaded with a browser is reported as "damaged".

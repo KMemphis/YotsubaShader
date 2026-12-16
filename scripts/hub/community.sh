@@ -23,9 +23,9 @@ case "${1:-}" in
   run)
     set -a; . "$ENVF"; set +a
     export ASPNETCORE_URLS=http://127.0.0.1:5080
-    dotnet run --project "$ROOT/Apps/YotsubaShader.Community" &
+    dotnet run --project "$ROOT/YotsubaShader.Community" &
     BACK=$!; trap 'kill -9 $BACK 2>/dev/null' EXIT
     sleep 6
-    YOTSUBA_COMMUNITY_URL=http://127.0.0.1:5080 dotnet run --project "$ROOT/Apps/YotsubaShader.Hub" ;;
+    YOTSUBA_COMMUNITY_URL=http://127.0.0.1:5080 dotnet run --project "$ROOT/YotsubaShader.Hub" ;;
   *) echo "usage: $0 setup|run"; exit 1 ;;
 esac

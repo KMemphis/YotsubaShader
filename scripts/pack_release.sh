@@ -14,7 +14,7 @@ from pathlib import Path
 from shutil import copy2
 import sys
 backup = Path(sys.argv[1])
-for source in Path('ThirdParty/ShadowDusk').rglob('packages.lock.json'):
+for source in Path('ShadowDusk').rglob('packages.lock.json'):
     target = backup / source
     target.parent.mkdir(parents=True, exist_ok=True)
     copy2(source, target)
@@ -33,7 +33,7 @@ PY
 trap restore_shadow_locks EXIT
 
 for name in ShadowDusk.Core ShadowDusk.HLSL ShadowDusk.GLSL ShadowDusk.Compiler; do
-  dotnet pack "ThirdParty/ShadowDusk/src/$name/$name.csproj" \
+  dotnet pack "ShadowDusk/src/$name/$name.csproj" \
     -c Release -p:Version="$version" -p:UseYotsubaPackageIds=true \
     -p:RestoreLockedMode=false -o "$output"
 done
@@ -43,7 +43,7 @@ trap - EXIT
 # Every YotsubaShader.Extensions* project (the contract and each CLI plugin such as
 # .MonoGame, .KNI and .FNA) is packed and published; new plugins are picked up by name.
 extension_projects=()
-for directory in Plugins/YotsubaShader.Extensions Plugins/YotsubaShader.Extensions.*/; do
+for directory in YotsubaShader.Extensions YotsubaShader.Extensions.*/; do
   directory="${directory%/}"
   name="${directory##*/}"
   [[ -f "$directory/$name.csproj" ]] && extension_projects+=("$directory")
@@ -51,12 +51,12 @@ done
 
 # Each entry is the project's folder; the .csproj inside has the folder's name.
 for directory in \
-  Core/Syntax/YotsubaShader.Concepts Core/Syntax/YotsubaShader.Compiler.Metadata Core/Representations/YotsubaShader.Language Core/Representations/YotsubaShader.IR \
-  Core/Analyzers/YotsubaShader.Roslyn Core/Compilers/YotsubaShader.Compiler.SpirV \
-  Core/Syntax/YotsubaShader.GlslSyntax Core/Syntax/YotsubaShader.HlslSyntax Core/Syntax/YotsubaShader.MslSyntax \
-  Core/Syntax/YotsubaShader.SpirvSyntax Core/Syntax/YotsubaShader.WgslSyntax \
-  Core/YotsubaShader.Compiler.Library Core/Analyzers/YotsubaShader.IDE.Analyzer \
-  Core/YotsubaShader.Compiler.CLI "${extension_projects[@]}"; do
+  YotsubaShader.Concepts YotsubaShader.Compiler.Metadata YotsubaShader.Language YotsubaShader.IR \
+  YotsubaShader.Roslyn YotsubaShader.Compiler.SpirV \
+  YotsubaShader.GlslSyntax YotsubaShader.HlslSyntax YotsubaShader.MslSyntax \
+  YotsubaShader.SpirvSyntax YotsubaShader.WgslSyntax \
+  YotsubaShader.Compiler.Library YotsubaShader.IDE.Analyzer \
+  YotsubaShader.Compiler.CLI "${extension_projects[@]}"; do
   name="${directory##*/}"
   dotnet restore "$directory/$name.csproj" -p:Version="$version" \
     -p:UseForkShadowDuskPackages=true \
@@ -66,7 +66,7 @@ for directory in \
 done
 
 for name in YotsubaShaderCross.Runtime YotsubaShaderCross; do
-  dotnet pack "Core/ShaderCross/YotsubaShaderCross/src/$name/$name.csproj" \
+  dotnet pack "YotsubaShaderCross/src/$name/$name.csproj" \
     -c Release -p:Version="$version" -o "$output"
 done
 
@@ -76,7 +76,7 @@ import sys
 import zipfile
 from pathlib import Path
 version, output = sys.argv[1], Path(sys.argv[2])
-root = Path('Plugins/YotsubaShader.Extensions.Godot/addon')
+root = Path('YotsubaShader.Extensions.Godot/addon')
 with zipfile.ZipFile(output / f'YotsubaShader.Godot.Addon-{version}.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
     for file in sorted(root.rglob('*')):
         if file.is_file():

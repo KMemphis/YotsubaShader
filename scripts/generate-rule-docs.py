@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Genera docs/rules/YSxxxx.md (una página por diagnóstico) a partir del catálogo
-Core/Analyzers/YotsubaShader.Rules/ShaderRules.cs. Los textos del catálogo están en inglés; la página los muestra en
+YotsubaShader.Rules/ShaderRules.cs. Los textos del catálogo están en inglés; la página los muestra en
 español (tabla Localization/Loc.Es.cs) y añade el original en inglés. Ejecutar desde la raíz del repo."""
 import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CATALOG = os.path.join(ROOT, "Core/Analyzers/YotsubaShader.Rules/ShaderRules.cs")
-TRANSLATIONS = os.path.join(ROOT, "Core/Analyzers/YotsubaShader.Rules/Localization/Loc.Es.cs")
+CATALOG = os.path.join(ROOT, "YotsubaShader.Rules/ShaderRules.cs")
+TRANSLATIONS = os.path.join(ROOT, "YotsubaShader.Rules/Localization/Loc.Es.cs")
 OUT = os.path.join(ROOT, "docs/rules")
 
 AREAS = {
@@ -53,7 +53,7 @@ for name, kind, rule_id, title_en, message_en in pattern.findall(source):
                        "alertas de portabilidad, eligiendo las APIs con `[ShaderTargets(...)]` en la clase o el ensamblado. Si el shader "
                        "declara una API que no tiene lo que usa, la alerta pasa a ser un error.\n\n")
         page.write("## Cómo se arregla\n\nEl propio mensaje indica la corrección. Las reglas se implementan en "
-                   "`Core/Analyzers/YotsubaShader.Rules` (descriptor `ShaderRules." + name + "`).\n")
+                   "`YotsubaShader.Rules` (descriptor `ShaderRules." + name + "`).\n")
 
 with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8") as index:
     index.write("# Diagnósticos de YotsubaShader\n\n")

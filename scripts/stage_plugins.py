@@ -41,7 +41,7 @@ def stage(home: pathlib.Path, name: str) -> None:
     if target.exists():
         shutil.rmtree(target)
     subprocess.run(
-        ["dotnet", "publish", str(ROOT / "Plugins" / project / f"{project}.csproj"),
+        ["dotnet", "publish", str(ROOT / project / f"{project}.csproj"),
          "-c", "Release", "-o", str(target), "-v", "q", "-nologo"],
         check=True)
     for item in target.iterdir():
