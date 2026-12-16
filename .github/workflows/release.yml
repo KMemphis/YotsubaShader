@@ -90,7 +90,7 @@ jobs:
 
       - name: Build and test
         run: |
-          bash ShadowDusk/tools/restore.sh
+          bash ThirdParty/ShadowDusk/tools/restore.sh
           dotnet build YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj -c Release
           dotnet test YotsubaShader.Example/YotsubaShader.Example.csproj -c Release -p:CompileYotsubaShaders=false
           dotnet test Tests/YotsubaShader.Mcp.Tests/YotsubaShader.Mcp.Tests.csproj -c Release
@@ -216,8 +216,8 @@ jobs:
             -o 'publish/${{ matrix.rid }}' \
             -p:Version='${{ needs.validate.outputs.version }}' \
             -p:UseForkShadowDuskPackages=true
-          cp LICENSE NOTICE ShadowDusk/src/ShadowDusk.HLSL/THIRD-PARTY-NOTICES.txt 'publish/${{ matrix.rid }}/'
-          cp YotsubaShaderCross/LICENSE 'publish/${{ matrix.rid }}/LICENSE-YotsubaShaderCross'
+          cp LICENSE NOTICE ThirdParty/ShadowDusk/src/ShadowDusk.HLSL/THIRD-PARTY-NOTICES.txt 'publish/${{ matrix.rid }}/'
+          cp ThirdParty/YotsubaShaderCross/LICENSE 'publish/${{ matrix.rid }}/LICENSE-YotsubaShaderCross'
       - name: Run outside checkout and verify all shader targets
         shell: bash
         run: |
@@ -266,7 +266,7 @@ jobs:
         with:
           token: ${{ secrets.WEB_REPO_TOKEN }}
       - name: Native dependencies of the language projects the playground references
-        run: bash ShadowDusk/tools/restore.sh
+        run: bash ThirdParty/ShadowDusk/tools/restore.sh
       - name: Build the Hub interface, learn, the site and the playground
         run: bash scripts/hub/build_content.sh hub-content
       - uses: actions/upload-artifact@v4

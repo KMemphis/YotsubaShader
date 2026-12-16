@@ -14,7 +14,7 @@ from pathlib import Path
 from shutil import copy2
 import sys
 backup = Path(sys.argv[1])
-for source in Path('ShadowDusk').rglob('packages.lock.json'):
+for source in Path('ThirdParty/ShadowDusk').rglob('packages.lock.json'):
     target = backup / source
     target.parent.mkdir(parents=True, exist_ok=True)
     copy2(source, target)
@@ -33,7 +33,7 @@ PY
 trap restore_shadow_locks EXIT
 
 for name in ShadowDusk.Core ShadowDusk.HLSL ShadowDusk.GLSL ShadowDusk.Compiler; do
-  dotnet pack "ShadowDusk/src/$name/$name.csproj" \
+  dotnet pack "ThirdParty/ShadowDusk/src/$name/$name.csproj" \
     -c Release -p:Version="$version" -p:UseYotsubaPackageIds=true \
     -p:RestoreLockedMode=false -o "$output"
 done
@@ -66,7 +66,7 @@ for directory in \
 done
 
 for name in YotsubaShaderCross.Runtime YotsubaShaderCross; do
-  dotnet pack "YotsubaShaderCross/src/$name/$name.csproj" \
+  dotnet pack "ThirdParty/YotsubaShaderCross/src/$name/$name.csproj" \
     -c Release -p:Version="$version" -o "$output"
 done
 

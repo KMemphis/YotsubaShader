@@ -12,7 +12,7 @@
     <ItemGroup>
         <ProjectReference Include="..\YotsubaShader.Extensions\YotsubaShader.Extensions.csproj" />
 
-        <ProjectReference Include="..\ShadowDusk\src\ShadowDusk.Compiler\ShadowDusk.Compiler.csproj"
+        <ProjectReference Include="..\ThirdParty\ShadowDusk\src\ShadowDusk.Compiler\ShadowDusk.Compiler.csproj"
                           Condition="'$(UseForkShadowDuskPackages)' != 'true'" />
         <PackageReference Include="YotsubaShader.ShadowDusk.Compiler" Version="$(Version)"
                           Condition="'$(UseForkShadowDuskPackages)' == 'true'" />

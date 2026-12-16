@@ -41,7 +41,7 @@ jobs:
       # They must be restored BEFORE building so the build copies them next to the CLI
       # (the mgfx / kni / fna targets need them).
       - name: Restore ShadowDusk natives
-        run: bash ShadowDusk/tools/restore.sh
+        run: bash ThirdParty/ShadowDusk/tools/restore.sh
 
       - name: Restore
         run: dotnet restore YotsubaShader.Example/YotsubaShader.Example.csproj
@@ -230,11 +230,11 @@ jobs:
       - name: Restore native dependencies on Unix
         if: runner.os != 'Windows'
         shell: bash
-        run: bash ShadowDusk/tools/restore.sh
+        run: bash ThirdParty/ShadowDusk/tools/restore.sh
       - name: Restore native dependencies on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./ShadowDusk/tools/restore.ps1
+        run: ./ThirdParty/ShadowDusk/tools/restore.ps1
       - name: Datos del MCP (referencia de learn y ejemplos)
         uses: ./.github/actions/mcp-data
         with:
@@ -291,11 +291,11 @@ jobs:
       - name: Restore native dependencies on Unix
         if: runner.os != 'Windows'
         shell: bash
-        run: bash ShadowDusk/tools/restore.sh
+        run: bash ThirdParty/ShadowDusk/tools/restore.sh
       - name: Restore native dependencies on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./ShadowDusk/tools/restore.ps1
+        run: ./ThirdParty/ShadowDusk/tools/restore.ps1
       - name: Publish the CLI for ${{ matrix.rid }}
         shell: bash
         run: |
@@ -350,7 +350,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Restore ShadowDusk natives
-        run: bash ShadowDusk/tools/restore.sh
+        run: bash ThirdParty/ShadowDusk/tools/restore.sh
       - name: Install SPIR-V and GLSL validators
         if: runner.os == 'Linux'
         run: |

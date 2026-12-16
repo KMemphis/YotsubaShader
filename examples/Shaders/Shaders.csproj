@@ -19,7 +19,7 @@
     </ItemGroup>
 
     <!-- Genera YotsubaShader.g.cs (ToMGFX / ToKNIWebGL_FX / ToFNA_FX ...) con la CLI.
-         Requiere los nativos de ShadowDusk: bash ShadowDusk/tools/restore.sh -->
+         Requiere los nativos de ShadowDusk: bash ThirdParty/ShadowDusk/tools/restore.sh -->
     <PropertyGroup>
         <CompileYotsubaShaders>true</CompileYotsubaShaders>
         <YotsubaCliProject>$(MSBuildThisFileDirectory)../../YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj</YotsubaCliProject>

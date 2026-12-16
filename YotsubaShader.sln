@@ -53,21 +53,21 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.Compiler.Libr
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ShaderCross", "ShaderCross", "{11B332DF-64F6-4697-8745-77990ACE51F5}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShaderCross", "YotsubaShaderCross\src\YotsubaShaderCross\YotsubaShaderCross.csproj", "{D43673A5-F9CE-47AD-BD47-FE1A6817FD4F}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShaderCross", "ThirdParty\YotsubaShaderCross\src\YotsubaShaderCross\YotsubaShaderCross.csproj", "{D43673A5-F9CE-47AD-BD47-FE1A6817FD4F}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.Compiler.CLI", "YotsubaShader.Compiler.CLI\YotsubaShader.Compiler.CLI.csproj", "{F0D24D70-F8DF-438D-8E8F-8D9409C0A290}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ThirdParty", "ThirdParty", "{2E1EB394-5976-49BD-A084-A353FD63BFAB}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShadowDusk.Compiler", "ShadowDusk\src\ShadowDusk.Compiler\ShadowDusk.Compiler.csproj", "{89BF9AC8-092E-42FB-BB89-796E4DCCB39C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShadowDusk.Compiler", "ThirdParty\ShadowDusk\src\ShadowDusk.Compiler\ShadowDusk.Compiler.csproj", "{89BF9AC8-092E-42FB-BB89-796E4DCCB39C}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ShadowDusk", "ShadowDusk", "{ACD8B27F-9C5E-4868-B2CF-33D371CBB6C8}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShadowDusk.Core", "ShadowDusk\src\ShadowDusk.Core\ShadowDusk.Core.csproj", "{565C3D5A-4DEB-405A-85FA-7E24467AC70B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShadowDusk.Core", "ThirdParty\ShadowDusk\src\ShadowDusk.Core\ShadowDusk.Core.csproj", "{565C3D5A-4DEB-405A-85FA-7E24467AC70B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShadowDusk.HLSL", "ShadowDusk\src\ShadowDusk.HLSL\ShadowDusk.HLSL.csproj", "{719865A9-11D6-4898-A4BD-6DBC753BC352}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShadowDusk.HLSL", "ThirdParty\ShadowDusk\src\ShadowDusk.HLSL\ShadowDusk.HLSL.csproj", "{719865A9-11D6-4898-A4BD-6DBC753BC352}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShadowDusk.GLSL", "ShadowDusk\src\ShadowDusk.GLSL\ShadowDusk.GLSL.csproj", "{980B14CA-A067-4322-9B8A-797F471F8040}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShadowDusk.GLSL", "ThirdParty\ShadowDusk\src\ShadowDusk.GLSL\ShadowDusk.GLSL.csproj", "{980B14CA-A067-4322-9B8A-797F471F8040}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.IDE.Analyzer", "YotsubaShader.IDE.Analyzer\YotsubaShader.IDE.Analyzer.csproj", "{A5D8A721-F753-4FB4-9AE9-3272C06A47B3}"
 EndProject
