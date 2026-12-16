@@ -54,7 +54,7 @@ python3 scripts/verify_release.py packages /tmp/yotsuba-nupkg 0.1.0
 
 ## Yotsuba Shader Hub
 
-El mismo workflow construye la app de escritorio (`YotsubaShader.Hub`) y adjunta sus instaladores al Release, después de que los paquetes estén en nuget.org (el Hub instala el compilador desde allí):
+El mismo workflow construye la app de escritorio (`Apps/YotsubaShader.Hub`) y adjunta sus instaladores al Release, después de que los paquetes estén en nuget.org (el Hub instala el compilador desde allí):
 
 1. `hub-content` compila una sola vez lo que no depende de la plataforma: la interfaz del Hub, learn (`--strict-i18n`), la web con el playground y su backend WebAssembly. Lo hace `scripts/hub/build_content.sh`.
 2. `publish-hub` publica el Hub autocontenido en los seis RID, le añade ese contenido bajo `content/`, comprueba el resultado con `YotsubaShaderHub --selftest` (arranca los tres servidores locales sin abrir ventana y pide la UI, learn, la web y el backend del playground) y lo empaqueta con Velopack (`vpk`, versión fijada a la del paquete `Velopack` del Hub). Lo hace `scripts/hub/pack.sh`.

@@ -40,7 +40,7 @@ var forum = ForumSession.Create();
 var updates = new UpdateService();
 var appUpdater = new AppUpdater();
 var token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
-Serve(ports[0], content.Ui, ContentLocator.Missing("Hub UI", "npm run build (YotsubaShader.Hub/ui)"),
+Serve(ports[0], content.Ui, ContentLocator.Missing("Hub UI", "npm run build (Apps/YotsubaShader.Hub/ui)"),
     b => { b.UseRouting(); b.UseEndpoints(e => Api.Map(e, token, content.License, updates, appUpdater, forum)); });
 // The narration audio (hundreds of MB) is left out of the bundle; when online, missing audio comes from the public site.
 Serve(ports[1], content.Docs, ContentLocator.Missing("Docs", "npm run build (Web/learn)"), b => b.Use(async (ctx, next) =>

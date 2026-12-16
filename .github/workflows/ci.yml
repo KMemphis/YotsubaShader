@@ -403,14 +403,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: YotsubaShader.Hub/ui/package-lock.json
+          cache-dependency-path: Apps/YotsubaShader.Hub/ui/package-lock.json
       - name: Interface (type check and build)
-        working-directory: YotsubaShader.Hub/ui
+        working-directory: Apps/YotsubaShader.Hub/ui
         run: |
           npm ci
           npx svelte-check
           npx vite build
       - name: Hub and community server
         run: |
-          dotnet build YotsubaShader.Hub/YotsubaShader.Hub.csproj -c Release
-          dotnet build YotsubaShader.Community/YotsubaShader.Community.csproj -c Release
+          dotnet build Apps/YotsubaShader.Hub/YotsubaShader.Hub.csproj -c Release
+          dotnet build Apps/YotsubaShader.Community/YotsubaShader.Community.csproj -c Release

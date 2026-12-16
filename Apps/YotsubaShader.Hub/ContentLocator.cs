@@ -15,7 +15,7 @@ internal static class ContentLocator
         return repo is null
             ? new Content(null, null, null, null)
             : new Content(
-                Dir(repo, "YotsubaShader.Hub", "ui", "dist"),
+                Dir(repo, "Apps", "YotsubaShader.Hub", "ui", "dist"),
                 Dir(repo, "Web", "learn", "dist"),
                 Dir(repo, "Web", "dist"),
                 File(repo, "LICENSE"));

@@ -245,7 +245,7 @@ jobs:
           path: YotsubaShader-${{ needs.validate.outputs.version }}-${{ matrix.rid }}.*
           if-no-files-found: error
 
-  # Yotsuba Shader Hub (YotsubaShader.Hub): the desktop installer, offline docs and playground. Its content does
+  # Yotsuba Shader Hub (Apps/YotsubaShader.Hub): the desktop installer, offline docs and playground. Its content does
   # not depend on the platform, so it is built once and every runner packs it with its own native Hub.
   hub-content:
     needs: validate

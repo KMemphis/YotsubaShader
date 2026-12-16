@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the Hub's shader gallery data from the MCP examples (Web/mcp/data/examples.json).
 //   node scripts/hub/gen_shaders.mjs [thumbsDir]
-// Writes YotsubaShader.Hub/ui/public/shaders/catalog.json and, when a folder of <id>.webp thumbnails is given,
+// Writes Apps/YotsubaShader.Hub/ui/public/shaders/catalog.json and, when a folder of <id>.webp thumbnails is given,
 // copies them next to it. The thumbnails are renders of each example in the playground (see scripts/hub/README.md).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const src = path.join(root, 'Web/mcp/data/examples.json');
-const out = path.join(root, 'YotsubaShader.Hub/ui/public/shaders');
+const out = path.join(root, 'Apps/YotsubaShader.Hub/ui/public/shaders');
 const thumbsIn = process.argv[2];
 
 const examples = JSON.parse(fs.readFileSync(src, 'utf8'));

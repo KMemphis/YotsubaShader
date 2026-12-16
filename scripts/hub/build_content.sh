@@ -28,8 +28,8 @@ copy_tree() { # <from> <to> [excluded-top-level-name]
 }
 
 echo "== Hub UI"
-(cd "$repo/YotsubaShader.Hub/ui" && npm ci --no-audit --no-fund && npm run build)
-copy_tree "$repo/YotsubaShader.Hub/ui/dist" "$out/ui"
+(cd "$repo/Apps/YotsubaShader.Hub/ui" && npm ci --no-audit --no-fund && npm run build)
+copy_tree "$repo/Apps/YotsubaShader.Hub/ui/dist" "$out/ui"
 
 echo "== learn"
 if [[ -n "${HUB_LEARN_DIST:-}" ]]; then
