@@ -33,7 +33,7 @@ dotnet test YotsubaShader.sln
 | `YotsubaShader.Compiler.SpirV` | SPIR-V module construction and encoding. |
 | `YotsubaShader.Generator` | SPIR-V operation table generated from the Khronos grammar. |
 | `YotsubaShader.Example` | Compiler tests: C# to IR, SPIR-V validated with `spirv-val`, the invariant corpus and the Godot backend. |
-| `YotsubaShader.IDE.Analyzer.Tests` | Tests of the `YS` rules shown by the IDE analyzer. |
+| `Tests/YotsubaShader.IDE.Analyzer.Tests` | Tests of the `YS` rules shown by the IDE analyzer. |
 | `Web` (separate repository) | The website and the in-browser playground; see [Documentation and website](#documentation-and-website). |
 
 ## Attribute changes

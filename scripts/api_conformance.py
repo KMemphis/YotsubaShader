@@ -16,7 +16,7 @@ Mismatch rules:
                                            (the CLI succeeding is then the only evidence).
 
 Usage:
-  YOTSUBA_API_MATRIX=matrix.json dotnet test YotsubaShader.IDE.Analyzer.Tests --filter Export_the_matrix
+  YOTSUBA_API_MATRIX=matrix.json dotnet test Tests/YotsubaShader.IDE.Analyzer.Tests --filter Export_the_matrix
   python3 scripts/api_conformance.py <cli-executable> matrix.json [--only Vulkan,OpenGL] [--keep DIR]
 """
 import argparse

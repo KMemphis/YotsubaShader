@@ -85,7 +85,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.Extensions.FN
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.IDE.Analyzer.Tests", "YotsubaShader.IDE.Analyzer.Tests\YotsubaShader.IDE.Analyzer.Tests.csproj", "{FBA1495C-94E0-4971-AD2E-C744BB4C23C7}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.IDE.Analyzer.Tests", "Tests\YotsubaShader.IDE.Analyzer.Tests\YotsubaShader.IDE.Analyzer.Tests.csproj", "{FBA1495C-94E0-4971-AD2E-C744BB4C23C7}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.Compiler.Metadata", "YotsubaShader.Compiler.Metadata\YotsubaShader.Compiler.Metadata.csproj", "{19800D30-600B-4299-8309-55F6BFAD1EAE}"
 EndProject

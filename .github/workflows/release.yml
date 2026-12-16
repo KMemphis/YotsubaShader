@@ -93,7 +93,7 @@ jobs:
           bash ShadowDusk/tools/restore.sh
           dotnet build YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj -c Release
           dotnet test YotsubaShader.Example/YotsubaShader.Example.csproj -c Release -p:CompileYotsubaShaders=false
-          dotnet test YotsubaShader.Mcp.Tests/YotsubaShader.Mcp.Tests.csproj -c Release
+          dotnet test Tests/YotsubaShader.Mcp.Tests/YotsubaShader.Mcp.Tests.csproj -c Release
       - name: Pack every public and support package
         env:
           VERSION: ${{ needs.validate.outputs.version }}

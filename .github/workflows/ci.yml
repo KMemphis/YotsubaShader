@@ -60,7 +60,7 @@ jobs:
         run: dotnet build YotsubaShader.Compiler.CLI/YotsubaShader.Compiler.CLI.csproj --configuration Release
 
       - name: Test the MCP server (yotsuba mcp)
-        run: dotnet test YotsubaShader.Mcp.Tests/YotsubaShader.Mcp.Tests.csproj --configuration Release
+        run: dotnet test Tests/YotsubaShader.Mcp.Tests/YotsubaShader.Mcp.Tests.csproj --configuration Release
 
       - name: Smoke the MCP server over stdio
         run: >
@@ -381,7 +381,7 @@ jobs:
       - name: Export what each profile promises
         env:
           YOTSUBA_API_MATRIX: ${{ runner.temp }}/api-matrix.json
-        run: dotnet test YotsubaShader.IDE.Analyzer.Tests --filter Export_the_matrix
+        run: dotnet test Tests/YotsubaShader.IDE.Analyzer.Tests --filter Export_the_matrix
       - name: Compare with the real validators
         run: >
           python3 scripts/api_conformance.py

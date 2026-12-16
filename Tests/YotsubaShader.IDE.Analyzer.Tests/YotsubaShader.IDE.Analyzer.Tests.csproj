@@ -24,13 +24,13 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\YotsubaShader.IDE.Analyzer\YotsubaShader.IDE.Analyzer.csproj" />
-        <ProjectReference Include="..\YotsubaShader.Language\YotsubaShader.Language.csproj" />
-        <ProjectReference Include="..\YotsubaShader.Compiler.Metadata\YotsubaShader.Compiler.Metadata.csproj" />
-        <ProjectReference Include="..\YotsubaShader.HlslSyntax\YotsubaShader.HlslSyntax.csproj" />
-        <ProjectReference Include="..\YotsubaShader.SpirvSyntax\YotsubaShader.SpirvSyntax.csproj" />
-        <ProjectReference Include="..\YotsubaShader.GlslSyntax\YotsubaShader.GlslSyntax.csproj" />
-        <ProjectReference Include="..\YotsubaShader.WgslSyntax\YotsubaShader.WgslSyntax.csproj" />
+        <ProjectReference Include="..\..\YotsubaShader.IDE.Analyzer\YotsubaShader.IDE.Analyzer.csproj" />
+        <ProjectReference Include="..\..\YotsubaShader.Language\YotsubaShader.Language.csproj" />
+        <ProjectReference Include="..\..\YotsubaShader.Compiler.Metadata\YotsubaShader.Compiler.Metadata.csproj" />
+        <ProjectReference Include="..\..\YotsubaShader.HlslSyntax\YotsubaShader.HlslSyntax.csproj" />
+        <ProjectReference Include="..\..\YotsubaShader.SpirvSyntax\YotsubaShader.SpirvSyntax.csproj" />
+        <ProjectReference Include="..\..\YotsubaShader.GlslSyntax\YotsubaShader.GlslSyntax.csproj" />
+        <ProjectReference Include="..\..\YotsubaShader.WgslSyntax\YotsubaShader.WgslSyntax.csproj" />
     </ItemGroup>
 
 </Project>
