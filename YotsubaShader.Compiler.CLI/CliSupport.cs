@@ -102,7 +102,8 @@ internal static class ProjectRestore
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            UseShellExecute = false
+            UseShellExecute = false,
+            CreateNoWindow = true
         };
         start.ArgumentList.Add("restore");
         start.ArgumentList.Add(projectPath);
