@@ -51,6 +51,11 @@ public sealed class PluginOption
     public string Name { get; set; } = "";
 
     public uint Value { get; set; }
+    
+    public string? Extension { get; set; }
+
+    public string[] Stages { get; set; } = [];
+
 }
 
 /// <summary>Estado persistido de un plugin instalado (plugin.json dentro de su carpeta).</summary>

@@ -438,11 +438,12 @@ public sealed class PluginManager : IDisposable
 
         if (current is not null &&
             TryParseVersion(current.Version, out Version? installedVersion) &&
-            installedVersion == HostVersion &&
-            ReadCachedCatalog()?.FirstOrDefault(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } cached)
+            installedVersion == HostVersion)
         {
-            // La versión instalada es exactamente la del CLI: no hay nada mejor que buscar.
-            metadata = cached;
+            // La versión instalada es exactamente la del CLI (por ejemplo, un plugin preparado con
+            // scripts/stage_plugins.py): no hay ninguna versión más nueva que buscar en NuGet.
+            metadata = ReadCachedCatalog()?.FirstOrDefault(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                       ?? await FindAsync(name, token);
         }
         else
         {

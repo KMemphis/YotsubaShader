@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage the plugins of this checkout where the CLI looks for installed plugins.
 
-    python scripts/stage_plugins.py <yotsuba-home> fna monogame kni
+    python scripts/stage_plugins.py <yotsuba-home> fna monogame kni unity
 
 Each plugin is published from source (managed dependencies, ShadowDusk and every native under runtimes/<rid>/native)
 into <yotsuba-home>/plugins/<name>/ with a plugin.json whose version is the CLI's own. The CLI then finds the plugin
@@ -22,6 +22,7 @@ PLUGINS = {
     "fna": "FNA",
     "godot": "Godot",
     "cuda": "CUDA",
+    "unity": "Unity",
 }
 # The CLI already carries these, and the plugin must share its copy (see PluginManager).
 SHARED = ("YotsubaShader.Extensions.dll", "YotsubaShader.IR.dll")

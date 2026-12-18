@@ -136,11 +136,11 @@ def check_packages(feed: pathlib.Path, version: str, require_six_natives: bool) 
                     raise ValueError("tool package still bundles ShadowDusk assemblies; they belong to the plugins")
             if package_id.startswith("YotsubaShader.Extensions.") and package_id != "YotsubaShader.Extensions":
                 dependencies = {node.attrib["id"] for node in metadata.iter() if node.tag.endswith("dependency")}
-                # The Godot plugin translates through SPIRV-Cross to .gdshader text, and CUDA uses SlangShaderSharp.
+                # The Godot and Unity plugins translate through SPIRV-Cross to text, and CUDA uses SlangShaderSharp.
                 if package_id == "YotsubaShader.Extensions.CUDA":
                     if "SlangShaderSharp" not in dependencies:
                         raise ValueError(f"{package_id}: must depend on SlangShaderSharp")
-                elif package_id != "YotsubaShader.Extensions.Godot" and "YotsubaShader.ShadowDusk.Compiler" not in dependencies:
+                elif package_id not in ("YotsubaShader.Extensions.Godot", "YotsubaShader.Extensions.Unity") and "YotsubaShader.ShadowDusk.Compiler" not in dependencies:
                     raise ValueError(f"{package_id}: must depend on YotsubaShader.ShadowDusk.Compiler")
     print(f"Verified {len(PACKAGES)} packages" + (" and native assets for all six RIDs" if require_six_natives else ""))
 
@@ -161,8 +161,8 @@ def smoke(executable: pathlib.Path, project: pathlib.Path) -> None:
     }
     # Plugin targets come from the plugins installed under YOTSUBA_HOME (scripts/stage_plugins.py stages the ones of
     # this checkout) or are fetched from NuGet, so without staging they can only be smoke-tested once the plugin
-    # packages are published. YOTSUBA_SMOKE_PLUGINS is "1" for all of them or a list such as "fna,monogame,kni".
-    plugin_extensions = {"monogame": ".mgfx", "kni": ".knifx", "fna": ".fxb", "godot": ".gdshader"}
+    # packages are published. YOTSUBA_SMOKE_PLUGINS is "1" for all of them or a list such as "fna,monogame,kni,unity".
+    plugin_extensions = {"monogame": ".mgfx", "kni": ".knifx", "fna": ".fxb", "godot": ".gdshader", "unity": ".shader"}
     requested = os.environ.get("YOTSUBA_SMOKE_PLUGINS", "")
     if requested == "1":
         targets.update(plugin_extensions)
