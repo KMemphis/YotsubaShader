@@ -22,6 +22,7 @@ PLUGINS = {
     "fna": "FNA",
     "godot": "Godot",
     "cuda": "CUDA",
+    "unity": "Unity",
 }
 # The CLI already carries these, and the plugin must share its copy (see PluginManager).
 SHARED = ("YotsubaShader.Extensions.dll", "YotsubaShader.IR.dll")

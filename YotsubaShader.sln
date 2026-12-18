@@ -91,7 +91,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.Compiler.Meta
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.Extensions.CUDA", "YotsubaShader.Extensions.CUDA\YotsubaShader.Extensions.CUDA.csproj", "{2A3670BD-577F-48CF-AB8E-673BFB688373}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.Extensions.Unity", "Plugins\YotsubaShader.Extensions.Unity\YotsubaShader.Extensions.Unity.csproj", "{D97D184B-FA03-4B1D-B589-DDF0699FB520}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YotsubaShader.Extensions.Unity", "YotsubaShader.Extensions.Unity\YotsubaShader.Extensions.Unity.csproj", "{D97D184B-FA03-4B1D-B589-DDF0699FB520}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

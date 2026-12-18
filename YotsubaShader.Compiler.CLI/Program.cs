@@ -93,7 +93,7 @@ const string usage = """
                        msl:2.4 | 3.1 ... (default 1.2)             hlsl:5.1 | 6.0 ... (default 5.0)
                        E.g.: yotsuba compile S.csproj --target spirv:1.3 --target glsl:430 --target msl:2.4
                        When several versions of the same target are given, the version is appended to the file name.
-                     Plugin targets (installed automatically from NuGet, in the version compatible with this CLI): cuda, monogame, kni, fna, godot.
+                     Plugin targets (installed automatically from NuGet, in the version compatible with this CLI): cuda, monogame, kni, fna, godot, unity.
                      See more with: yotsuba plugin list
                      Use --help to show this help and --version to show the version.
                      Release executable: ./YotsubaShader.Compiler.CLI (Linux/macOS) or YotsubaShader.Compiler.CLI.exe (Windows).
@@ -388,9 +388,18 @@ switch (parameters.Command)
                 {
                     foreach (PluginOption? option in GetOptions(plugin.Metadata))
                     {
+                        // Una opción con Stages (p. ej. ShaderLab = Vertex/Fragment, Compute = Compute) no se intenta
+                        // traducir en shaders que no tienen esas etapas: no es un error, simplemente no le corresponde.
+                        if (option is not null && !AppliesTo(option, compiledCode))
+                        {
+                            continue;
+                        }
+
                         string suffix = option is null
                             ? plugin.Metadata.Extension
-                            : $".{option.Name.ToLowerInvariant()}{plugin.Metadata.Extension}";
+                            : string.IsNullOrWhiteSpace(option.Extension)
+                                ? $".{option.Name.ToLowerInvariant()}{plugin.Metadata.Extension}"
+                                : option.Extension;
 
                         string pluginPath = GetShaderPath(
                             compiledCode,
@@ -604,6 +613,18 @@ static IEnumerable<Stage> GetStages(CompiledCode compiledCode)
         .Distinct();
 }
 
+// Sin Stages la opción aplica a cualquier shader; con Stages sólo si el shader tiene alguna de esas etapas.
+static bool AppliesTo(PluginOption option, CompiledCode compiledCode)
+{
+    if (option.Stages.Length == 0)
+    {
+        return true;
+    }
+
+    return GetStages(compiledCode).Any(stage =>
+        option.Stages.Any(name => name.Equals(stage.ToString(), StringComparison.OrdinalIgnoreCase)));
+}
+
 static string GetShaderPath(
     CompiledCode compiledCode,
     Args parameters,
@@ -804,6 +825,21 @@ static void AppendPluginMethod(
 
     foreach (PluginOption option in metadata.Options)
     {
+        if (!AppliesTo(option, compiledCode))
+        {
+            // La opción no corresponde a las etapas de este shader: se genera un case que lanza, sin pedirle al
+            // backend que falle (no es un error de compilación del proyecto).
+            string description = $"{compiledCode.CSharpFullClassName}.{metadata.MethodName}({option.Name})";
+            string message = Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(
+                $"{description}: The shader has none of the stages required by {option.Name} ({string.Join(", ", option.Stages)}).",
+                quote: true);
+
+            builder
+                .AppendLine($"            case global::YotsubaShader.{metadata.OptionsEnum}.{option.Name}:")
+                .AppendLine($"                throw new global::System.NotSupportedException({message});");
+            continue;
+        }
+
         string body = BuildEngineBody(
             $"{compiledCode.CSharpFullClassName}.{metadata.MethodName}({option.Name})",
             () => plugin.Backend.Compile(compiledCode, option.Value),
