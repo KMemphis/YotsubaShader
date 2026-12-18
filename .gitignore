@@ -10,9 +10,8 @@
 # The website is its own repository (https://github.com/KMemphis/YotsubaShader-Web) cloned here as Web/
 /Web/
 
-# Output of scripts/hub/pack.sh
+# Output of the CLI publish steps (release.yml, ci.yml)
 /publish/
-/Apps/YotsubaShader.Community/data/
 
 # Restos locales de build (Core) y salidas de Cargo
 /Core/
