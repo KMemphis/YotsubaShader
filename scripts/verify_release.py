@@ -161,7 +161,7 @@ def smoke(executable: pathlib.Path, project: pathlib.Path) -> None:
     }
     # Plugin targets come from the plugins installed under YOTSUBA_HOME (scripts/stage_plugins.py stages the ones of
     # this checkout) or are fetched from NuGet, so without staging they can only be smoke-tested once the plugin
-    # packages are published. YOTSUBA_SMOKE_PLUGINS is "1" for all of them or a list such as "fna,monogame,kni".
+    # packages are published. YOTSUBA_SMOKE_PLUGINS is "1" for all of them or a list such as "fna,monogame,kni,unity".
     plugin_extensions = {"monogame": ".mgfx", "kni": ".knifx", "fna": ".fxb", "godot": ".gdshader", "unity": ".shader"}
     requested = os.environ.get("YOTSUBA_SMOKE_PLUGINS", "")
     if requested == "1":

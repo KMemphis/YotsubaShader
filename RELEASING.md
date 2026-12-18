@@ -2,7 +2,7 @@
 
 Los releases estables usan una etiqueta `vX.Y.Z` cuyo commit pertenece a `main`. El
 workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) se inicia al
-publicar el GitHub Release. Primero crea y prueba los 19 paquetes, instala el
+publicar el GitHub Release. Primero crea y prueba los 27 paquetes, instala el
 analizador y el CLI en consumidores limpios, y ejecuta el CLI autocontenido en seis
 runners (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`).
 Cada runner compila el ejemplo a SPIR-V, HLSL, GLSL, MSL, MGFX, KNI y FNA. Solo si
@@ -34,7 +34,7 @@ nativa antes de usarlos. El verificador del Release exige que los seis RID inclu
 los binarios requeridos, con los hashes de `scripts/verify_release.py`: si cambia
 la versión de DXC o de vkd3d, hay que actualizarlos allí.
 
-El CI (`ci.yml`, job `plugin-smoke`) construye los plugins FNA, MonoGame y KNI desde
+El CI (`ci.yml`, job `plugin-smoke`) construye los plugins FNA, MonoGame, KNI y Unity desde
 el commit y compila un shader a todos sus destinos en los seis RID, antes de que
 existan en NuGet (`scripts/stage_plugins.py`).
 

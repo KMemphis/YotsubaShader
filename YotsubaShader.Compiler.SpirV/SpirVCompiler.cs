@@ -75,6 +75,12 @@ namespace YotsubaShader.Compiler.SpirV;
 
 public class SpirVCompiler
 {
+    
+    private const uint GeneratorId = 52;
+    private const uint GeneratorVersion = 0x0107;
+
+    private const uint GeneratorWord = (GeneratorId << 16) | GeneratorVersion;
+    
     private int nextID = 1;
     private Dictionary<string, int> StringToID = new Dictionary<string, int>();
 
@@ -139,7 +145,7 @@ public class SpirVCompiler
         var moduleHeader = new List<byte>();
         WriteWord(moduleHeader, 0x07230203u);   // número mágico
         WriteWord(moduleHeader, 0x00010600u);   // versión 1.6
-        WriteWord(moduleHeader, 0u);            // generador
+        WriteWord(moduleHeader, GeneratorWord);            // generador
         WriteWord(moduleHeader, (uint)nextID);  // bound
         WriteWord(moduleHeader, 0u);            // esquema
         spirV.InsertRange(0, moduleHeader);

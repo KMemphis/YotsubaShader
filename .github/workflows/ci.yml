@@ -260,10 +260,11 @@ jobs:
           python scripts/mcp_smoke.py "$exe" mcp
 
   plugin-smoke:
-    name: FNA, MonoGame and KNI plugins ${{ matrix.rid }}
+    name: FNA, MonoGame, KNI and Unity plugins ${{ matrix.rid }}
     # Compiles a shader to every plugin target with the plugins built from this commit, on each platform
     # the CLI ships for. FNA and DirectX 11 use vkd3d-shader; OpenGL, Vulkan, DirectX 12, iOS and Android
-    # use the pinned DXC. Linux ARM64 and Windows ARM64 only get checked here.
+    # use the pinned DXC. Unity translates through YotsubaShaderCross to ShaderLab text. Linux ARM64 and
+    # Windows ARM64 only get checked here.
     strategy:
       fail-fast: false
       matrix:
@@ -307,12 +308,12 @@ jobs:
         run: dotnet build scripts/smoke/PluginSmoke/PluginSmoke.csproj -c Release -p:CompileYotsubaShaders=false
       - name: Stage the plugins of this commit
         shell: bash
-        run: python scripts/stage_plugins.py "$RUNNER_TEMP/yotsuba-home" fna monogame kni
+        run: python scripts/stage_plugins.py "$RUNNER_TEMP/yotsuba-home" fna monogame kni unity
       - name: Compile for every plugin target
         shell: bash
         env:
           YOTSUBA_HOME: ${{ runner.temp }}/yotsuba-home
-          YOTSUBA_SMOKE_PLUGINS: fna,monogame,kni
+          YOTSUBA_SMOKE_PLUGINS: fna,monogame,kni,unity
         run: |
           if [[ '${{ runner.os }}' == 'Windows' ]]; then
             exe="$PWD/publish/${{ matrix.rid }}/YotsubaShader.Compiler.CLI.exe"
