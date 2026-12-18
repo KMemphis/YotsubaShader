@@ -141,9 +141,55 @@ public record CompiledCode(
     /// <summary>HLSL. <paramref name="shaderModel"/> en la notación de SPIRV-Cross: 50 = SM 5.0, 51 = SM 5.1, 60 = SM 6.0...</summary>
     public string ToHlsl(Stage stage, uint shaderModel = 50)
     {
+        var compiler = CreateHlslCompiler(stage, shaderModel);
+        return compiler.compile().str();
+    }
+
+    public HlslNames ToHlslNames(Stage stage, uint shaderModel = 50)
+    {
+        var compiler = CreateHlslCompiler(stage, shaderModel);
+        compiler.compile();
+
+        var resources = compiler.get_shader_resources();
+
+        var textures = new List<string>();
+        
+        foreach (Resource resourcesSeparateImage in resources.separate_images)
+        {
+            textures.Add(compiler.to_name(resourcesSeparateImage.id).str());
+        }
+        
+        var cbuffers = new List<HlslCbufferNames>();
+
+        foreach (Resource resourcesUniformBuffer in resources.uniform_buffers)
+        {
+            string variable = compiler.to_name(resourcesUniformBuffer.id).str();
+            var type = compiler.get_type(resourcesUniformBuffer.base_type_id);
+
+            var members = new List<string>();
+
+            for (uint i = 0; i < (uint)type.member_types.size(); i++)
+            {
+                var name = new CppString(
+                    variable + "_" + compiler.to_member_name(type, i).str());
+                
+                ParsedIR.sanitize_underscores(ref name);
+                members.Add(name.str());
+            }
+            
+            cbuffers.Add(new HlslCbufferNames(resourcesUniformBuffer.name.str(), variable, members));
+            
+        }
+        
+        return new HlslNames(textures, cbuffers);
+    }
+
+
+    private CompilerHLSL CreateHlslCompiler(Stage stage, uint shaderModel = 5)
+    {
         (string entryPoint, ExecutionModel executionModel) =
             GetEntryPoint(stage);
-
+        
         var compiler = new CompilerHLSL(ByteArrToCppVector());
 
         compiler.set_entry_point(entryPoint, executionModel);
@@ -153,10 +199,8 @@ public record CompiledCode(
         options.user_semantic = true;
         options.shader_model = shaderModel;
         compiler.set_hlsl_options(options);
-
-        return compiler.compile().str();
+        return compiler;
     }
-
     /// <summary>
     /// GLSL for OpenGL (not Vulkan): no descriptor sets, and every texture paired with its sampler in one
     /// <c>sampler2D</c>-style uniform. <paramref name="version"/> is the <c>#version</c> line (330, 410, 450...).

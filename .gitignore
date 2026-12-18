@@ -14,3 +14,7 @@
 /publish/
 /Apps/YotsubaShader.Community/data/
 
+# Restos locales de build (Core) y salidas de Cargo
+/Core/
+**/target/
+
