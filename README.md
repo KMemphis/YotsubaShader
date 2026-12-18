@@ -138,6 +138,38 @@ MyShaders/out/MyShaders/
 
 Engine targets are plugins: `yotsuba plugin install godot`, then `--target godot`.
 
+## Use it from your C# project
+
+Instead of writing files, `yotsuba add` embeds the compiled shaders in your project, so your program asks for them by name and the C# compiler checks the name.
+
+```bash
+yotsuba add MyShaders/MyShaders.csproj --target spirv
+```
+
+This writes `YotsubaShader.g.cs` next to the `.csproj`. Every shader class gets extension methods that return the compiled shader:
+
+```csharp
+using YotsubaShader;
+using YotsubaShader.Language;
+
+var gradient = new MyShaders.Gradient();
+
+byte[] spirv = gradient.ToSpirV();                    // Vulkan
+string vertex = gradient.ToGlsl(Stage.Vertex);        // OpenGL
+string fragment = gradient.ToGlsl(Stage.Fragment);
+string hlsl = gradient.ToHlsl(Stage.Fragment);        // DirectX
+```
+
+Nothing is read from disk at run time: the shaders are embedded in the generated file. If you rename or delete `Gradient`, your program stops compiling until you fix the calls.
+
+Engine plugins add their own method. For example, with `--target monogame`:
+
+```csharp
+byte[] effect = gradient.ToMGFX(MonoGamePlatform.DesktopGL);
+```
+
+To run `add` automatically on every build, see the [`add` reference](https://learn.yotsubashader.com/en/reference/add/).
+
 ## Get started
 
 - **[Yotsuba Shader Hub](https://github.com/KMemphis/YotsubaShader/releases/latest):** desktop app with guided setup, 100 example shaders and a live preview.
