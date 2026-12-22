@@ -11,18 +11,18 @@ public static class MonoGame
     public static byte[] ToMGFX(this CompiledCode compiledCode, MonoGamePlatform platform)
     {
 
+        Dictionary<PlatformTarget, uint> targetsShaderModel = new Dictionary<PlatformTarget, uint>();
+        targetsShaderModel.Add(PlatformTarget.OpenGL, 30);
+        targetsShaderModel.Add(PlatformTarget.DirectX, 50);
+        targetsShaderModel.Add(PlatformTarget.DirectX12, 60);
+        targetsShaderModel.Add(PlatformTarget.Vulkan, 60);
+        
+
+        
         string vsEntry = compiledCode.Reflection.IntermediateLanguage.Functions.First(f => f.Stage == Stage.Vertex).HumanName;
         string psEntry = compiledCode.Reflection.IntermediateLanguage.Functions.First(f => f.Stage == Stage.Fragment).HumanName;
 
-        (string vertexHlsl, string fragmentHlsl) = HlslMerge.Separate(
-            compiledCode.ToHlsl(Stage.Vertex), vsEntry,
-            compiledCode.ToHlsl(Stage.Fragment), psEntry);
-
-        var files = new Dictionary<string, string>
-        {
-            ["Shader.vs.hlsl"] = vertexHlsl,
-            ["Shader.ps.hlsl"] = fragmentHlsl,
-        };
+       
 
         (string Backend, PlatformTarget Target)[] targets =
         [
@@ -35,8 +35,18 @@ public static class MonoGame
         var compiler = new EffectCompiler();
         foreach (var (backend, target) in targets)
         {
-
             if (target != ToShadoDuskPlatform(platform)) continue;
+            
+            (string vertexHlsl, string fragmentHlsl) = HlslMerge.Separate(
+                compiledCode.ToHlsl(Stage.Vertex, targetsShaderModel[target]), vsEntry,
+                compiledCode.ToHlsl(Stage.Fragment, targetsShaderModel[target]), psEntry);
+
+            var files = new Dictionary<string, string>
+            {
+                ["Shader.vs.hlsl"] = vertexHlsl,
+                ["Shader.ps.hlsl"] = fragmentHlsl,
+            };
+
 
             (string vsProfile, string psProfile) = HlslMerge.ProfilesFor(target);
 

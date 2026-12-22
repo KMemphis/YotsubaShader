@@ -1,4 +1,7 @@
+using System.Collections.Immutable;
+using YotsubaShader;
 using YotsubaShader.Compiler.Metadata;
+using YotsubaShader.Concepts.BindingSlotsAndResources;
 using YotsubaShader.HlslSyntax;
 using YotsubaShader.Language;
 using YotsubaShader.Language.Native.Types.Vector;
@@ -23,10 +26,12 @@ public class TriangleShader
     {
         [SV_Position]
         public Vector4 Pos;
+
         [COLOR] 
         public Vector4 COLOR;
     }
 
+    
     [ShaderStage(Stage.Vertex)]
     public VSOutput Vs(VSInput vsInput)
     {
@@ -39,6 +44,12 @@ public class TriangleShader
 
     [ShaderStage(Stage.Fragment)]
     public Vector4 Fs(VSOutput vsOutput)
+    {
+        return vsOutput.COLOR;
+    }
+    
+    [ShaderStage(Stage.Fragment)]
+    public Vector4 Fs2(VSOutput vsOutput)
     {
         return vsOutput.COLOR;
     }
