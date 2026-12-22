@@ -10,9 +10,684 @@ namespace YotsubaShader;
 public static class YotsubaShader_ShadersCompilations
 {
 
+    public static byte[] ToSpirV(this global::Button _shader)
+    {
+        return global::System.Convert.FromBase64String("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");
+    }
+
+    public static string ToHlsl(
+        this global::Button _shader,
+        global::YotsubaShader.Language.Stage stage)
+    {
+        return stage switch
+        {
+            global::YotsubaShader.Language.Stage.Fragment =>
+                """
+                struct VertexIn
+                {
+                    float4 Position;
+                    float4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    float4 Color;
+                };
+                
+                static const VertexOutput VertexOutput_Null = { 0.0f.xxxx };
+                static const VertexIn VertexIn_Null = { 0.0f.xxxx, 0.0f.xxxx };
+                
+                RWByteAddressBuffer VertexArr : register(u0);
+                
+                static float4 input_Color;
+                static float4 _return;
+                
+                struct SPIRV_Cross_Input
+                {
+                    float4 input_Color : TEXCOORD0;
+                };
+                
+                struct SPIRV_Cross_Output
+                {
+                    float4 _return : SV_Target0;
+                };
+                
+                void Frament_inner()
+                {
+                    _return = input_Color;
+                }
+                
+                SPIRV_Cross_Output Frament(SPIRV_Cross_Input stage_input)
+                {
+                    input_Color = stage_input.input_Color;
+                    Frament_inner();
+                    SPIRV_Cross_Output stage_output;
+                    stage_output._return = _return;
+                    return stage_output;
+                }
+                """
+,
+            global::YotsubaShader.Language.Stage.Vertex =>
+                """
+                struct VertexIn
+                {
+                    float4 Position;
+                    float4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    float4 Color;
+                };
+                
+                static const VertexOutput VertexOutput_Null = { 0.0f.xxxx };
+                static const VertexIn VertexIn_Null = { 0.0f.xxxx, 0.0f.xxxx };
+                
+                RWByteAddressBuffer VertexArr : register(u0);
+                
+                static float4 gl_Position;
+                static float4 input_Position;
+                static float4 input_Color;
+                static float4 _return_Color;
+                
+                struct SPIRV_Cross_Input
+                {
+                    float4 input_Position : TEXCOORD0;
+                    float4 input_Color : TEXCOORD1;
+                };
+                
+                struct SPIRV_Cross_Output
+                {
+                    float4 _return_Color : TEXCOORD0;
+                    float4 gl_Position : SV_Position;
+                };
+                
+                void Vertex_inner()
+                {
+                    gl_Position = input_Position;
+                    VertexOutput init = VertexOutput_Null;
+                    init.Color = input_Color;
+                    _return_Color = init.Color;
+                }
+                
+                SPIRV_Cross_Output Vertex(SPIRV_Cross_Input stage_input)
+                {
+                    input_Position = stage_input.input_Position;
+                    input_Color = stage_input.input_Color;
+                    Vertex_inner();
+                    SPIRV_Cross_Output stage_output;
+                    stage_output.gl_Position = gl_Position;
+                    stage_output._return_Color = _return_Color;
+                    return stage_output;
+                }
+                """
+,
+            global::YotsubaShader.Language.Stage.Compute =>
+                """
+                struct VertexIn
+                {
+                    float4 Position;
+                    float4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    float4 Color;
+                };
+                
+                static const VertexOutput VertexOutput_Null = { 0.0f.xxxx };
+                static const VertexIn VertexIn_Null = { 0.0f.xxxx, 0.0f.xxxx };
+                
+                RWByteAddressBuffer VertexArr : register(u0);
+                
+                static uint3 gl_GlobalInvocationID;
+                struct SPIRV_Cross_Input
+                {
+                    uint3 gl_GlobalInvocationID : SV_DispatchThreadID;
+                };
+                
+                float4 Pos(int i)
+                {
+                    if (i == 0)
+                    {
+                        return float4(0.5f, 0.5f, 0.0f, 1.0f);
+                    }
+                    if (i == 1)
+                    {
+                        return float4(0.5f, -0.5f, 0.0f, 1.0f);
+                    }
+                    if (i == 2)
+                    {
+                        return float4(-0.5f, 0.5f, 0.0f, 1.0f);
+                    }
+                    return float4(-0.5f, -0.5f, 0.0f, 1.0f);
+                }
+                
+                float4 Col(int i)
+                {
+                    if (i == 0)
+                    {
+                        return float4(1.0f, 0.0f, 0.0f, 1.0f);
+                    }
+                    if (i == 1)
+                    {
+                        return float4(1.0f, 1.0f, 0.0f, 1.0f);
+                    }
+                    if (i == 2)
+                    {
+                        return 1.0f.xxxx;
+                    }
+                    return float4(0.0f, 0.0f, 1.0f, 1.0f);
+                }
+                
+                void Compute_inner()
+                {
+                    int i = int(gl_GlobalInvocationID.x);
+                    VertexIn init = VertexIn_Null;
+                    init.Position = Pos(i);
+                    init.Color = Col(i);
+                    VertexIn _77;
+                    _77.Position = init.Position;
+                    _77.Color = init.Color;
+                    VertexArr.Store4(i * 32 + 0, asuint(_77.Position));
+                    VertexArr.Store4(i * 32 + 16, asuint(_77.Color));
+                }
+                
+                [numthreads(4, 1, 1)]
+                void Compute(SPIRV_Cross_Input stage_input)
+                {
+                    gl_GlobalInvocationID = stage_input.gl_GlobalInvocationID;
+                    Compute_inner();
+                }
+                """
+,
+            _ => throw new global::System.ArgumentOutOfRangeException(
+                nameof(stage),
+                stage,
+                "Unsupported stage for ToHlsl."),
+        };
+    }
+
+    public static string ToGlsl(
+        this global::Button _shader,
+        global::YotsubaShader.Language.Stage stage)
+    {
+        return stage switch
+        {
+            global::YotsubaShader.Language.Stage.Fragment =>
+                """
+                #version 450
+                
+                struct VertexIn
+                {
+                    vec4 Position;
+                    vec4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    vec4 Color;
+                };
+                
+                layout(binding = 0, std430) buffer Array_VertexIn
+                {
+                    VertexIn Items[];
+                } VertexArr;
+                
+                layout(location = 0) in vec4 input_Color;
+                layout(location = 0) out vec4 _return;
+                
+                void main()
+                {
+                    _return = input_Color;
+                }
+                
+                """
+,
+            global::YotsubaShader.Language.Stage.Vertex =>
+                """
+                #version 450
+                
+                struct VertexIn
+                {
+                    vec4 Position;
+                    vec4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    vec4 Color;
+                };
+                
+                layout(binding = 0, std430) buffer Array_VertexIn
+                {
+                    VertexIn Items[];
+                } VertexArr;
+                
+                layout(location = 0) in vec4 input_Position;
+                layout(location = 1) in vec4 input_Color;
+                layout(location = 0) out vec4 _return_Color;
+                
+                void main()
+                {
+                    gl_Position = input_Position;
+                    VertexOutput init = VertexOutput(vec4(0.0));
+                    init.Color = input_Color;
+                    _return_Color = init.Color;
+                }
+                
+                """
+,
+            global::YotsubaShader.Language.Stage.Compute =>
+                """
+                #version 450
+                layout(local_size_x = 4, local_size_y = 1, local_size_z = 1) in;
+                
+                struct VertexIn
+                {
+                    vec4 Position;
+                    vec4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    vec4 Color;
+                };
+                
+                layout(binding = 0, std430) buffer Array_VertexIn
+                {
+                    VertexIn Items[];
+                } VertexArr;
+                
+                vec4 Pos(int i)
+                {
+                    if (i == 0)
+                    {
+                        return vec4(0.5, 0.5, 0.0, 1.0);
+                    }
+                    if (i == 1)
+                    {
+                        return vec4(0.5, -0.5, 0.0, 1.0);
+                    }
+                    if (i == 2)
+                    {
+                        return vec4(-0.5, 0.5, 0.0, 1.0);
+                    }
+                    return vec4(-0.5, -0.5, 0.0, 1.0);
+                }
+                
+                vec4 Col(int i)
+                {
+                    if (i == 0)
+                    {
+                        return vec4(1.0, 0.0, 0.0, 1.0);
+                    }
+                    if (i == 1)
+                    {
+                        return vec4(1.0, 1.0, 0.0, 1.0);
+                    }
+                    if (i == 2)
+                    {
+                        return vec4(1.0);
+                    }
+                    return vec4(0.0, 0.0, 1.0, 1.0);
+                }
+                
+                void main()
+                {
+                    int i = int(gl_GlobalInvocationID.x);
+                    VertexIn init = VertexIn(vec4(0.0), vec4(0.0));
+                    init.Position = Pos(i);
+                    init.Color = Col(i);
+                    VertexIn _77;
+                    _77.Position = init.Position;
+                    _77.Color = init.Color;
+                    VertexArr.Items[i] = _77;
+                }
+                
+                """
+,
+            _ => throw new global::System.ArgumentOutOfRangeException(
+                nameof(stage),
+                stage,
+                "Unsupported stage for ToGlsl."),
+        };
+    }
+
+    public static string ToGlslEs(
+        this global::Button _shader,
+        global::YotsubaShader.Language.Stage stage)
+    {
+        return stage switch
+        {
+            global::YotsubaShader.Language.Stage.Fragment =>
+                """
+                #version 310 es
+                precision mediump float;
+                precision highp int;
+                
+                struct VertexIn
+                {
+                    highp vec4 Position;
+                    highp vec4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    highp vec4 Color;
+                };
+                
+                layout(binding = 0, std430) buffer Array_VertexIn
+                {
+                    VertexIn Items[];
+                } VertexArr;
+                
+                layout(location = 0) in highp vec4 input_Color;
+                layout(location = 0) out highp vec4 _return;
+                
+                void main()
+                {
+                    _return = input_Color;
+                }
+                
+                """
+,
+            global::YotsubaShader.Language.Stage.Vertex =>
+                """
+                #version 310 es
+                
+                struct VertexIn
+                {
+                    vec4 Position;
+                    vec4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    vec4 Color;
+                };
+                
+                layout(binding = 0, std430) buffer Array_VertexIn
+                {
+                    VertexIn Items[];
+                } VertexArr;
+                
+                layout(location = 0) in vec4 input_Position;
+                layout(location = 1) in vec4 input_Color;
+                layout(location = 0) out vec4 _return_Color;
+                
+                void main()
+                {
+                    gl_Position = input_Position;
+                    VertexOutput init = VertexOutput(vec4(0.0));
+                    init.Color = input_Color;
+                    _return_Color = init.Color;
+                }
+                
+                """
+,
+            global::YotsubaShader.Language.Stage.Compute =>
+                """
+                #version 310 es
+                layout(local_size_x = 4, local_size_y = 1, local_size_z = 1) in;
+                
+                struct VertexIn
+                {
+                    vec4 Position;
+                    vec4 Color;
+                };
+                
+                struct VertexOutput
+                {
+                    vec4 Color;
+                };
+                
+                layout(binding = 0, std430) buffer Array_VertexIn
+                {
+                    VertexIn Items[];
+                } VertexArr;
+                
+                vec4 Pos(int i)
+                {
+                    if (i == 0)
+                    {
+                        return vec4(0.5, 0.5, 0.0, 1.0);
+                    }
+                    if (i == 1)
+                    {
+                        return vec4(0.5, -0.5, 0.0, 1.0);
+                    }
+                    if (i == 2)
+                    {
+                        return vec4(-0.5, 0.5, 0.0, 1.0);
+                    }
+                    return vec4(-0.5, -0.5, 0.0, 1.0);
+                }
+                
+                vec4 Col(int i)
+                {
+                    if (i == 0)
+                    {
+                        return vec4(1.0, 0.0, 0.0, 1.0);
+                    }
+                    if (i == 1)
+                    {
+                        return vec4(1.0, 1.0, 0.0, 1.0);
+                    }
+                    if (i == 2)
+                    {
+                        return vec4(1.0);
+                    }
+                    return vec4(0.0, 0.0, 1.0, 1.0);
+                }
+                
+                void main()
+                {
+                    int i = int(gl_GlobalInvocationID.x);
+                    VertexIn init = VertexIn(vec4(0.0), vec4(0.0));
+                    init.Position = Pos(i);
+                    init.Color = Col(i);
+                    VertexIn _77;
+                    _77.Position = init.Position;
+                    _77.Color = init.Color;
+                    VertexArr.Items[i] = _77;
+                }
+                
+                """
+,
+            _ => throw new global::System.ArgumentOutOfRangeException(
+                nameof(stage),
+                stage,
+                "Unsupported stage for ToGlslEs."),
+        };
+    }
+
+    public static string ToMSL(
+        this global::Button _shader,
+        global::YotsubaShader.Language.Stage stage)
+    {
+        return stage switch
+        {
+            global::YotsubaShader.Language.Stage.Fragment =>
+                """
+                #include <metal_stdlib>
+                #include <simd/simd.h>
+                
+                using namespace metal;
+                
+                struct VertexIn
+                {
+                    float4 Position;
+                    float4 Color;
+                };
+                
+                struct Array_VertexIn
+                {
+                    VertexIn Items[1];
+                };
+                
+                struct VertexOutput
+                {
+                    float4 Color;
+                };
+                
+                struct Frament_out
+                {
+                    float4 _return [[color(0)]];
+                };
+                
+                struct Frament_in
+                {
+                    float4 input_Color [[user(locn0)]];
+                };
+                
+                fragment Frament_out Frament(Frament_in in [[stage_in]])
+                {
+                    Frament_out out = {};
+                    out._return = in.input_Color;
+                    return out;
+                }
+                
+                """
+,
+            global::YotsubaShader.Language.Stage.Vertex =>
+                """
+                #include <metal_stdlib>
+                #include <simd/simd.h>
+                
+                using namespace metal;
+                
+                struct VertexIn
+                {
+                    float4 Position;
+                    float4 Color;
+                };
+                
+                struct Array_VertexIn
+                {
+                    VertexIn Items[1];
+                };
+                
+                struct VertexOutput
+                {
+                    float4 Color;
+                };
+                
+                struct Vertex_out
+                {
+                    float4 _return_Color [[user(locn0)]];
+                    float4 gl_Position [[position]];
+                };
+                
+                struct Vertex_in
+                {
+                    float4 input_Position [[attribute(0)]];
+                    float4 input_Color [[attribute(1)]];
+                };
+                
+                vertex Vertex_out Vertex(Vertex_in in [[stage_in]])
+                {
+                    Vertex_out out = {};
+                    out.gl_Position = in.input_Position;
+                    VertexOutput init = VertexOutput{ float4(0.0) };
+                    init.Color = in.input_Color;
+                    out._return_Color = init.Color;
+                    return out;
+                }
+                
+                """
+,
+            global::YotsubaShader.Language.Stage.Compute =>
+                """
+                #pragma clang diagnostic ignored "-Wmissing-prototypes"
+                
+                #include <metal_stdlib>
+                #include <simd/simd.h>
+                
+                using namespace metal;
+                
+                struct VertexIn
+                {
+                    float4 Position;
+                    float4 Color;
+                };
+                
+                struct Array_VertexIn
+                {
+                    VertexIn Items[1];
+                };
+                
+                struct VertexOutput
+                {
+                    float4 Color;
+                };
+                
+                struct VertexIn_1
+                {
+                    float4 Position;
+                    float4 Color;
+                };
+                
+                static inline __attribute__((always_inline))
+                float4 Pos(int i)
+                {
+                    if (i == 0)
+                    {
+                        return float4(0.5, 0.5, 0.0, 1.0);
+                    }
+                    if (i == 1)
+                    {
+                        return float4(0.5, -0.5, 0.0, 1.0);
+                    }
+                    if (i == 2)
+                    {
+                        return float4(-0.5, 0.5, 0.0, 1.0);
+                    }
+                    return float4(-0.5, -0.5, 0.0, 1.0);
+                }
+                
+                static inline __attribute__((always_inline))
+                float4 Col(int i)
+                {
+                    if (i == 0)
+                    {
+                        return float4(1.0, 0.0, 0.0, 1.0);
+                    }
+                    if (i == 1)
+                    {
+                        return float4(1.0, 1.0, 0.0, 1.0);
+                    }
+                    if (i == 2)
+                    {
+                        return float4(1.0);
+                    }
+                    return float4(0.0, 0.0, 1.0, 1.0);
+                }
+                
+                kernel void Compute(device Array_VertexIn& VertexArr [[buffer(0)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+                {
+                    int i = int(gl_GlobalInvocationID.x);
+                    VertexIn_1 init = VertexIn_1{ float4(0.0), float4(0.0) };
+                    init.Position = Pos(i);
+                    init.Color = Col(i);
+                    VertexIn _77;
+                    _77.Position = init.Position;
+                    _77.Color = init.Color;
+                    VertexArr.Items[i] = _77;
+                }
+                
+                """
+,
+            _ => throw new global::System.ArgumentOutOfRangeException(
+                nameof(stage),
+                stage,
+                "Unsupported stage for ToMSL."),
+        };
+    }
+
     public static byte[] ToSpirV(this global::Examples.Shaders.TriangleShader _shader)
     {
-        return global::System.Convert.FromBase64String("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");
+        return global::System.Convert.FromBase64String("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");
     }
 
     public static string ToHlsl(
@@ -22,41 +697,7 @@ public static class YotsubaShader_ShadersCompilations
         return stage switch
         {
             global::YotsubaShader.Language.Stage.Fragment =>
-                """
-                struct VSOutput
-                {
-                    float4 Pos;
-                    float4 COLOR;
-                };
-                
-                static float4 vsOutput_COLOR;
-                static float4 _return;
-                
-                struct SPIRV_Cross_Input
-                {
-                    float4 vsOutput_COLOR : COLOR0;
-                };
-                
-                struct SPIRV_Cross_Output
-                {
-                    float4 _return : SV_Target0;
-                };
-                
-                void Fs_inner()
-                {
-                    _return = vsOutput_COLOR;
-                }
-                
-                SPIRV_Cross_Output Fs(SPIRV_Cross_Input stage_input)
-                {
-                    vsOutput_COLOR = stage_input.vsOutput_COLOR;
-                    Fs_inner();
-                    SPIRV_Cross_Output stage_output;
-                    stage_output._return = _return;
-                    return stage_output;
-                }
-                """
-,
+                throw new global::System.NotSupportedException("Examples.Shaders.TriangleShader.ToHlsl(Fragment): Shader 'Examples.Shaders.TriangleShader' has 2 entry points for stage 'Fragment'. Selecting by Stage alone is ambiguous."),
             global::YotsubaShader.Language.Stage.Vertex =>
                 """
                 struct VSOutput
@@ -146,25 +787,7 @@ public static class YotsubaShader_ShadersCompilations
         return stage switch
         {
             global::YotsubaShader.Language.Stage.Fragment =>
-                """
-                #version 450
-                
-                struct VSOutput
-                {
-                    vec4 Pos;
-                    vec4 COLOR;
-                };
-                
-                layout(location = 0) in vec4 vsOutput_COLOR;
-                layout(location = 0) out vec4 _return;
-                
-                void main()
-                {
-                    _return = vsOutput_COLOR;
-                }
-                
-                """
-,
+                throw new global::System.NotSupportedException("Examples.Shaders.TriangleShader.ToGlsl(Fragment): Shader 'Examples.Shaders.TriangleShader' has 2 entry points for stage 'Fragment'. Selecting by Stage alone is ambiguous."),
             global::YotsubaShader.Language.Stage.Vertex =>
                 """
                 #version 450
@@ -231,27 +854,7 @@ public static class YotsubaShader_ShadersCompilations
         return stage switch
         {
             global::YotsubaShader.Language.Stage.Fragment =>
-                """
-                #version 310 es
-                precision mediump float;
-                precision highp int;
-                
-                struct VSOutput
-                {
-                    highp vec4 Pos;
-                    highp vec4 COLOR;
-                };
-                
-                layout(location = 0) in highp vec4 vsOutput_COLOR;
-                layout(location = 0) out highp vec4 _return;
-                
-                void main()
-                {
-                    _return = vsOutput_COLOR;
-                }
-                
-                """
-,
+                throw new global::System.NotSupportedException("Examples.Shaders.TriangleShader.ToGlslEs(Fragment): Shader 'Examples.Shaders.TriangleShader' has 2 entry points for stage 'Fragment'. Selecting by Stage alone is ambiguous."),
             global::YotsubaShader.Language.Stage.Vertex =>
                 """
                 #version 310 es
@@ -318,37 +921,7 @@ public static class YotsubaShader_ShadersCompilations
         return stage switch
         {
             global::YotsubaShader.Language.Stage.Fragment =>
-                """
-                #include <metal_stdlib>
-                #include <simd/simd.h>
-                
-                using namespace metal;
-                
-                struct VSOutput
-                {
-                    float4 Pos;
-                    float4 COLOR;
-                };
-                
-                struct Fs_out
-                {
-                    float4 _return [[color(0)]];
-                };
-                
-                struct Fs_in
-                {
-                    float4 vsOutput_COLOR [[user(locn0)]];
-                };
-                
-                fragment Fs_out Fs(Fs_in in [[stage_in]])
-                {
-                    Fs_out out = {};
-                    out._return = in.vsOutput_COLOR;
-                    return out;
-                }
-                
-                """
-,
+                throw new global::System.NotSupportedException("Examples.Shaders.TriangleShader.ToMSL(Fragment): Shader 'Examples.Shaders.TriangleShader' has 2 entry points for stage 'Fragment'. Selecting by Stage alone is ambiguous."),
             global::YotsubaShader.Language.Stage.Vertex =>
                 """
                 #pragma clang diagnostic ignored "-Wmissing-prototypes"

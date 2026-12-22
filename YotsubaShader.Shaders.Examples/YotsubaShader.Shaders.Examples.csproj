@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace>YotsubaShader.Features.Godot</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\YotsubaShader.GlslSyntax\YotsubaShader.GlslSyntax.csproj" />
+      <ProjectReference Include="..\YotsubaShader.HlslSyntax\YotsubaShader.HlslSyntax.csproj" />
+      <ProjectReference Include="..\YotsubaShader.MslSyntax\YotsubaShader.MslSyntax.csproj" />
+      <ProjectReference Include="..\YotsubaShader.SpirvSyntax\YotsubaShader.SpirvSyntax.csproj" />
+      <ProjectReference Include="..\YotsubaShader.WgslSyntax\YotsubaShader.WgslSyntax.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="YotsubaShader.IDE.Analyzer" Version="1.1.0" />
+    </ItemGroup>
+
+</Project>

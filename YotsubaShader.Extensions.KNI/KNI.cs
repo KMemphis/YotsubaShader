@@ -13,8 +13,8 @@ public static class KNI
         string psEntry = compiledCode.Reflection.IntermediateLanguage.Functions.First(f => f.Stage == Stage.Fragment).HumanName;
 
         (string vertexHlsl, string fragmentHlsl) = HlslMerge.Separate(
-            compiledCode.ToHlsl(Stage.Vertex), vsEntry,
-            compiledCode.ToHlsl(Stage.Fragment), psEntry);
+            compiledCode.ToHlsl(Stage.Vertex, 30u), vsEntry,
+            compiledCode.ToHlsl(Stage.Fragment, 30u), psEntry);
 
         var files = new Dictionary<string, string>
         {

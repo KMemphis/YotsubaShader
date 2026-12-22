@@ -68,6 +68,7 @@
 
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
@@ -91,10 +92,12 @@ using YotsubaShader.Language.Native.Types.Vector;
 using YotsubaShader.Language.Native.Types.Vector.Exceptions;
 using YotsubaShader.Roslyn.Model;
 using YotsubaShader.Roslyn.Sources;
+using Array = YotsubaShader.IR.Intermediate.Types.Array;
 using Double = YotsubaShader.IR.Intermediate.Types.Double;
 using Half = YotsubaShader.IR.Intermediate.Types.Half;
 using LanguageStage = YotsubaShader.Language.Stage;
 using IRStage = YotsubaShader.IR.Intermediate.Stage;
+using ParameterInfo = YotsubaShader.Roslyn.Model.ParameterInfo;
 using TextureDepth = YotsubaShader.Language.Native.Types.Texture.TextureDepth;
 using TextureFormat = YotsubaShader.Language.Native.Types.Texture.TextureFormat;
 using TextureUsage = YotsubaShader.Language.Native.Types.Texture.TextureUsage;
@@ -563,7 +566,10 @@ public class ShaderProcessor
                 ITypeSymbol? componentsType = null;
                 foreach (var memberInfo in members)
                 {
-                    if (memberInfo.IsStatic || memberInfo.IsImplicitlyDeclared) continue;
+                    if (memberInfo.IsImplicitlyDeclared) continue;
+                    if (memberInfo.IsStatic)
+                        continue;
+                    
                     if (memberInfo is IPropertySymbol { IsIndexer: true }) continue;
                     ITypeSymbol? memberType = memberInfo switch
                     {
@@ -571,9 +577,10 @@ public class ShaderProcessor
                         IPropertySymbol propertySymbol => propertySymbol.Type,
                         _ => null
                     };
-
+                    
                     
                     if(memberType is null) continue;
+                    
                     var memberAttributes = memberInfo.GetAttributes()
                         .FirstOrDefault(x => 
                             x.AttributeClass?.ToDisplayString() == typeof(VectorComponentAttribute).FullName);

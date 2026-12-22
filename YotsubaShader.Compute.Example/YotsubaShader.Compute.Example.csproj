@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YotsubaShader.Language\YotsubaShader.Language.csproj" />
+    <ProjectReference Include="..\YotsubaShader.GlslSyntax\YotsubaShader.GlslSyntax.csproj" />
+    <ProjectReference Include="..\YotsubaShader.HlslSyntax\YotsubaShader.HlslSyntax.csproj" />
+    <ProjectReference Include="..\YotsubaShader.SpirvSyntax\YotsubaShader.SpirvSyntax.csproj" />
+    <ProjectReference Include="..\YotsubaShader.Compute\YotsubaShader.Compute.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -231,7 +231,7 @@ Diagnostic[] allErrors = compilation
 // El código del proyecto que llama a ToSpirV(), ToMGFX()... no compila sin el archivo generado; esos errores
 // desaparecen al regenerarlo y no afectan a los shaders.
 Diagnostic[] errors = allErrors
-    .Where(diagnostic => !GeneratedAccessors.IsMissingGeneratedMember(diagnostic, generatedNames))
+    .Where(diagnostic => !GeneratedAccessors.IsMissingGeneratedMember(diagnostic, generatedNames, compilation))
     .ToArray();
 
 if (errors.Length != 0)
@@ -569,6 +569,13 @@ switch (parameters.Command)
         }
 
         stringBuilder.AppendLine("}");
+
+        // El destino `compute` añade, después de YotsubaShader_ShadersCompilations, las respuestas tipadas,
+        // las extensiones y el registro de descriptores de cada shader.
+        if (parameters.Targets.Any(request => request.Target == ShaderTarget.Compute))
+        {
+            ComputeGenerator.Append(stringBuilder, compilation, shaders, token);
+        }
 
         string projectDirectory =
             Path.GetDirectoryName(parameters.ProjectPath)

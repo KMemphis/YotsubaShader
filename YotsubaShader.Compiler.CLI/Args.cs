@@ -82,7 +82,8 @@ public enum ShaderTarget
     GlslEs,
     Msl,
     Cpp,
-    Wgsl
+    Wgsl,
+    Compute
 }
 
 /// <summary>
@@ -196,6 +197,14 @@ public sealed class Args
         {
             throw new CliUsageException(
                 $"'add' generates a single method per target; request only one version of '{repeated.Key.ToString().ToLowerInvariant()}'.");
+        }
+
+        // `compute` no es un lenguaje de salida: solo tiene sentido al generar el archivo de extensiones/metadatos.
+        if (Command == Command.Compile &&
+            Targets.Any(request => request.Target == ShaderTarget.Compute))
+        {
+            throw new CliUsageException(
+                "'compute' is not a transpilation target: use 'yotsuba add <project.csproj> --target compute' to generate the runtime metadata and extensions.");
         }
 
         PluginTargets = pluginTargets
@@ -353,6 +362,7 @@ public sealed class Args
             "msl" or "metal" => ShaderTarget.Msl,
             "cpp" => ShaderTarget.Cpp,
             "wgsl" => ShaderTarget.Wgsl,
+            "compute" => ShaderTarget.Compute,
             _ => null
         };
 

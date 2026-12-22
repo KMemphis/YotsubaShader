@@ -15,6 +15,7 @@
                           OutputItemType="Analyzer"
                           ReferenceOutputAssembly="false"
         />
+        <ProjectReference Include="..\..\YotsubaShader.GlslSyntax\YotsubaShader.GlslSyntax.csproj" />
         <ProjectReference Include="..\..\YotsubaShader.HlslSyntax\YotsubaShader.HlslSyntax.csproj" />
     </ItemGroup>
 

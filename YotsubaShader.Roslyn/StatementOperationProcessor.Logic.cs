@@ -73,6 +73,9 @@ using Microsoft.CodeAnalysis.Operations;
 using YotsubaShader.IR.Intermediate;
 using YotsubaShader.IR.Intermediate.FunctionBody;
 using System.Globalization;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using YotsubaShader.Concepts.Methods;
 using YotsubaShader.IR.Intermediate.FunctionBody.Expressions;
 using YotsubaShader.IR.Intermediate.FunctionBody.Expressions.AssignmentTargets;
 using YotsubaShader.IR.Intermediate.FunctionBody.Expressions.Literals;
@@ -153,6 +156,27 @@ public partial class StatementOperationProcessor
             case IFieldReferenceOperation { Instance: IInstanceReferenceOperation } interfaceField
                 when TryGetInterfaceField(interfaceField.Field, inputs, compilation, stage, out Storage? interfaceStorage):
                 return new StorageReference(interfaceStorage);
+            // case IFieldReferenceOperation { Instance: null, Field: IFieldSymbol field } fieldReferenceOperationStatic:
+            //     
+            //     if (field.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax()
+            //         is not VariableDeclaratorSyntax { Initializer.Value: var expression })
+            //     {
+            //         // sin inicializador en el campo (o asignado en un ctor estático): no hay longitud en compilación
+            //         return null;
+            //     }
+            //     
+            //     SemanticModel model = ShaderProcessor.Sources.GetSemanticModel(expression.SyntaxTree);
+            //
+            //     if (model.GetOperation(expression) is not IArrayCreationOperation creation) return null;
+            //     int length;
+            //     if(creation.Initializer)
+            //     IRTypes.Array arrType = new IRTypes.Array(field.Name, StorageKind.PushConstant, null)
+            //     {
+            //         Length = length,
+            //         ElementType = default(IRTypes.Int)
+            //     };
+            //     List<Literal> elements = new List<Literal>();
+            //     return new ArrayLiteral(arrType,elements);
             case IFieldReferenceOperation fieldReferenceOperation:
                 return ProcessMemberReference(fieldReferenceOperation.Instance,
                     FieldName(fieldReferenceOperation.Field),
@@ -1485,8 +1509,8 @@ private void ProcessLocalArrayDeclaration(
     for (int index = 0; index < creation.Initializer.ElementValues.Length; index++)
     {
         Expression value = ProcessExpression(
-                creation.Initializer.ElementValues[index], inputs, outputs, compilation, stage)
-            ?? throw new NotSupportedException("An array element did not produce an expression.");
+                               creation.Initializer.ElementValues[index], inputs, outputs, compilation, stage)
+                           ?? throw new NotSupportedException("An array element did not produce an expression.");
 
         statements.Add(new Assignment(
             new StorageArrayElementReference(
@@ -1495,4 +1519,1179 @@ private void ProcessLocalArrayDeclaration(
             value));
     }
 }
+
+private int _switchDepth;
+    private int _switchCounter;
+
+    public void ProcessSwitchOperation(ISwitchOperation operation, Dictionary<ISymbol, Storage> inputs, Dictionary<ISymbol, Storage> outputs, Compilation compilation,
+        Stage stage, out Statement? statement)
+    {
+        ITypeSymbol selectorType = operation.Value.Type
+                                   ?? throw new NotSupportedException("The switch value has no type.");
+        Expression selector = ProcessExpression(operation.Value, inputs, outputs, compilation, stage)
+                              ?? throw new NotSupportedException("The switch value did not produce an expression.");
+
+        var prelude = new List<Statement>();
+        var cases = operation.Cases.Select(section => section.Clauses).ToList();
+
+        Expression switchOn;
+        var labels = new List<(List<long> Values, bool IsDefault)>();
+
+        if (TryDirectLabels(selectorType, cases.Select(c => c.Cast<IOperation>().ToList()).ToList(), out var direct))
+        {
+            switchOn = ToSwitchInt(selector, selectorType);
+            labels = direct;
+        }
+        else
+        {
+            Storage value = DeclareSwitchValue(selectorType, selector, prelude, compilation, stage);
+            Storage caseIndex = DeclareCaseIndex(prelude);
+
+            var conditions = new List<(int Section, Expression Condition)>();
+            for (int i = 0; i < cases.Count; i++)
+            {
+                bool isDefault = false;
+                Expression? condition = null;
+                foreach (ICaseClauseOperation clause in cases[i])
+                {
+                    if (clause is IDefaultCaseClauseOperation)
+                    {
+                        isDefault = true;
+                        continue;
+                    }
+
+                    Expression clauseCondition = ClauseCondition(clause, new StorageReference(value), inputs, outputs, compilation, stage);
+                    condition = condition is null ? clauseCondition : new BinaryExpression(BinaryOperator.LogicalOr, condition, clauseCondition);
+                }
+
+                if (condition is not null) conditions.Add((i, condition));
+                labels.Add((condition is null ? [] : [i], isDefault));
+            }
+
+            prelude.Add(BuildCaseSelection(caseIndex, conditions));
+            switchOn = new StorageReference(caseIndex);
+        }
+
+        var sections = new List<SwitchSection>();
+        _switchDepth++;
+        try
+        {
+            for (int i = 0; i < operation.Cases.Length; i++)
+            {
+                var body = new List<Statement>();
+                foreach (IOperation inner in operation.Cases[i].Body)
+                {
+                    ProcessStatement(inner, inputs, outputs, compilation, stage, out Statement? processed);
+                    if (processed is not null) body.Add(processed);
+                }
+
+                sections.Add(new SwitchSection(labels[i].Values, labels[i].IsDefault, new Block(body)));
+            }
+        }
+        finally
+        {
+            _switchDepth--;
+        }
+
+        prelude.Add(new Switch(switchOn, sections));
+        statement = new Block(prelude);
+    }
+
+    /// <summary><c>x switch { 1 => a, &gt; 5 => b, _ => c }</c>: una variable temporal recibe el valor del brazo elegido.</summary>
+    private Expression ProcessSwitchExpression(
+        ISwitchExpressionOperation operation,
+        Dictionary<ISymbol, Storage> inputs,
+        Dictionary<ISymbol, Storage> outputs,
+        Compilation compilation,
+        Stage stage)
+    {
+        ITypeSymbol selectorType = operation.Value.Type
+                                   ?? throw new NotSupportedException("The switch value has no type.");
+        ITypeSymbol resultType = operation.Type
+                                 ?? throw new NotSupportedException("The switch expression has no type.");
+        Expression selector = ProcessExpression(operation.Value, inputs, outputs, compilation, stage)
+                              ?? throw new NotSupportedException("The switch value did not produce an expression.");
+
+        var prelude = new List<Statement>();
+        Storage result = CreateTemporary(resultType, "__switch_result", compilation, stage);
+        prelude.Add(new VariableDeclaration(result, null));
+        var resultReference = new StorageReference(result);
+
+        Storage value = DeclareSwitchValue(selectorType, selector, prelude, compilation, stage);
+        Storage caseIndex = DeclareCaseIndex(prelude);
+
+        var conditions = new List<(int Section, Expression Condition)>();
+        var sections = new List<SwitchSection>();
+        for (int i = 0; i < operation.Arms.Length; i++)
+        {
+            ISwitchExpressionArmOperation arm = operation.Arms[i];
+            bool isDefault = arm.Pattern is IDiscardPatternOperation && arm.Guard is null;
+
+            if (!isDefault)
+            {
+                Expression condition = PatternCondition(arm.Pattern, new StorageReference(value), inputs, outputs, compilation, stage);
+                if (arm.Guard is not null)
+                {
+                    Expression guard = ProcessExpression(arm.Guard, inputs, outputs, compilation, stage)
+                                       ?? throw new NotSupportedException("The 'when' guard did not produce an expression.");
+                    condition = new BinaryExpression(BinaryOperator.LogicalAnd, condition, guard);
+                }
+
+                conditions.Add((i, condition));
+            }
+
+            Expression armValue = ProcessExpression(arm.Value, inputs, outputs, compilation, stage)
+                                  ?? throw new NotSupportedException("A switch arm did not produce an expression.");
+            sections.Add(new SwitchSection(isDefault ? [] : [i], isDefault,
+                new Block([new Assignment(resultReference, armValue), new Break()])));
+
+            if (isDefault) break; // Los brazos después de '_' no se alcanzan nunca.
+        }
+
+        prelude.Add(BuildCaseSelection(caseIndex, conditions));
+        prelude.Add(new Switch(new StorageReference(caseIndex), sections));
+        return new SequenceExpression(prelude, resultReference);
+    }
+
+    private Storage DeclareSwitchValue(ITypeSymbol type, Expression selector, List<Statement> prelude, Compilation compilation, Stage stage)
+    {
+        Storage value = CreateTemporary(type, "__switch_value", compilation, stage);
+        prelude.Add(new VariableDeclaration(value, selector));
+        return value;
+    }
+
+    private Storage DeclareCaseIndex(List<Statement> prelude)
+    {
+        Storage caseIndex = new IRTypes.Int(UniqueLocalName($"__switch_case_{_switchCounter++}"), StorageKind.Local, null)
+        {
+            Bits = 32,
+            Signed = true
+        };
+        prelude.Add(new VariableDeclaration(caseIndex, new IntLiteral("-1", true)));
+        return caseIndex;
+    }
+
+    /// <summary>if (c0) case = 0; else if (c1) case = 1; ... — el primer caso que se cumple gana, como en C#.</summary>
+    private static Statement BuildCaseSelection(Storage caseIndex, List<(int Section, Expression Condition)> conditions)
+    {
+        Statement? chain = null;
+        for (int i = conditions.Count - 1; i >= 0; i--)
+        {
+            var assign = new Assignment(new StorageReference(caseIndex),
+                new IntLiteral(conditions[i].Section.ToString(CultureInfo.InvariantCulture), true));
+            chain = new If(conditions[i].Condition, assign, chain);
+        }
+
+        return chain ?? new Block([]);
+    }
+
+    private Expression ClauseCondition(ICaseClauseOperation clause, Expression value,
+        Dictionary<ISymbol, Storage> inputs, Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage)
+    {
+        switch (clause)
+        {
+            case ISingleValueCaseClauseOperation single:
+            {
+                Expression constant = ProcessExpression(single.Value, inputs, outputs, compilation, stage)
+                                      ?? throw new NotSupportedException("A case value did not produce an expression.");
+                return new BinaryExpression(BinaryOperator.Equal, value, constant);
+            }
+            case IPatternCaseClauseOperation pattern:
+            {
+                Expression condition = PatternCondition(pattern.Pattern, value, inputs, outputs, compilation, stage);
+                if (pattern.Guard is null) return condition;
+                Expression guard = ProcessExpression(pattern.Guard, inputs, outputs, compilation, stage)
+                                   ?? throw new NotSupportedException("The 'when' guard did not produce an expression.");
+                return new BinaryExpression(BinaryOperator.LogicalAnd, condition, guard);
+            }
+            default:
+                throw new NotSupportedException($"The case clause '{clause.CaseKind}' is not supported.");
+        }
+    }
+
+    /// <summary>La condición de un patrón: constantes, relacionales, and/or/not y descarte.</summary>
+    private Expression PatternCondition(IPatternOperation pattern, Expression value,
+        Dictionary<ISymbol, Storage> inputs, Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage)
+    {
+        switch (pattern)
+        {
+            case IDiscardPatternOperation:
+                return new BoolLiteral(true);
+            case IConstantPatternOperation constant:
+                return new BinaryExpression(BinaryOperator.Equal, value,
+                    ProcessExpression(constant.Value, inputs, outputs, compilation, stage)
+                    ?? throw new NotSupportedException("A pattern constant did not produce an expression."));
+            case IRelationalPatternOperation relational:
+            {
+                BinaryOperator op = relational.OperatorKind switch
+                {
+                    BinaryOperatorKind.LessThan => BinaryOperator.Less,
+                    BinaryOperatorKind.LessThanOrEqual => BinaryOperator.LessEqual,
+                    BinaryOperatorKind.GreaterThan => BinaryOperator.Greater,
+                    BinaryOperatorKind.GreaterThanOrEqual => BinaryOperator.GreaterEqual,
+                    _ => throw new NotSupportedException($"The relational pattern '{relational.OperatorKind}' is not supported.")
+                };
+                return new BinaryExpression(op, value,
+                    ProcessExpression(relational.Value, inputs, outputs, compilation, stage)
+                    ?? throw new NotSupportedException("A pattern value did not produce an expression."));
+            }
+            case IBinaryPatternOperation binary:
+                return new BinaryExpression(
+                    binary.OperatorKind == BinaryOperatorKind.And ? BinaryOperator.LogicalAnd : BinaryOperator.LogicalOr,
+                    PatternCondition(binary.LeftPattern, value, inputs, outputs, compilation, stage),
+                    PatternCondition(binary.RightPattern, value, inputs, outputs, compilation, stage));
+            case INegatedPatternOperation negated:
+                return new UnaryExpression(UnaryOperator.LogicalNot,
+                    PatternCondition(negated.Pattern, value, inputs, outputs, compilation, stage));
+            default:
+                throw new NotSupportedException($"The pattern '{pattern.Kind}' is not supported in a shader.");
+        }
+    }
+
+    /// <summary>Switch directo: selector entero y todos los casos son constantes (o default).</summary>
+    private static bool TryDirectLabels(ITypeSymbol selectorType, List<List<IOperation>> sections,
+        out List<(List<long> Values, bool IsDefault)> labels)
+    {
+        labels = [];
+        if (selectorType.SpecialType is not (SpecialType.System_Int32 or SpecialType.System_UInt32 or
+            SpecialType.System_Int16 or SpecialType.System_UInt16)) return false;
+
+        foreach (List<IOperation> clauses in sections)
+        {
+            var values = new List<long>();
+            bool isDefault = false;
+            foreach (IOperation clause in clauses)
+            {
+                switch (clause)
+                {
+                    case IDefaultCaseClauseOperation:
+                        isDefault = true;
+                        break;
+                    case ISingleValueCaseClauseOperation { Value.ConstantValue: { HasValue: true, Value: { } constant } }:
+                        values.Add(Convert.ToInt64(constant, CultureInfo.InvariantCulture));
+                        break;
+                    case IPatternCaseClauseOperation { Guard: null, Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: { } patternConstant } } }:
+                        values.Add(Convert.ToInt64(patternConstant, CultureInfo.InvariantCulture));
+                        break;
+                    default:
+                        return false;
+                }
+            }
+
+            labels.Add((values, isDefault));
+        }
+
+        return true;
+    }
+
+    /// <summary>OpSwitch trabaja sobre el entero de 32 bits: short y ushort se amplían.</summary>
+    private static Expression ToSwitchInt(Expression selector, ITypeSymbol type) => type.SpecialType switch
+    {
+        SpecialType.System_Int16 => new NumericConversion(selector, ScalarType.Int32),
+        SpecialType.System_UInt16 => new NumericConversion(selector, ScalarType.UInt32),
+        _ => selector
+    };
+    
+    
+    internal static string FieldName(IFieldSymbol field) => field.CorrespondingTupleField?.Name ?? field.Name;
+
+    private Expression ProcessTupleExpression(ITupleOperation tuple, Dictionary<ISymbol, Storage> inputs,
+        Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage)
+    {
+        ITypeSymbol type = tuple.Type ?? throw new NotSupportedException("The tuple has no type.");
+        var structure = ShaderProcessor.GetStorage(type, type.Name, null, StorageKind.Local, compilation, stage) as IRTypes.CustomStruct
+                        ?? throw new NotSupportedException($"The tuple type '{type}' is not supported.");
+
+        var values = new List<Expression>(tuple.Elements.Length);
+        foreach (IOperation element in tuple.Elements)
+        {
+            values.Add(ProcessExpression(element, inputs, outputs, compilation, stage)
+                       ?? throw new NotSupportedException("A tuple element did not produce an expression."));
+        }
+
+        return new CustomStructExpression(structure, values);
+    }
+
+    public void ProcessDeconstructionAssignmentOperation(IDeconstructionAssignmentOperation operation, Dictionary<ISymbol, Storage> inputs,
+        Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage, out Statement? statement)
+    {
+        var statements = new List<Statement>();
+        DeconstructionInfo info = ShaderProcessor.Sources
+            .GetSemanticModel(operation.Syntax.SyntaxTree)
+            .GetDeconstructionInfo((AssignmentExpressionSyntax)operation.Syntax);
+
+        Deconstruct(operation.Target, operation.Value, info, statements, inputs, outputs, compilation, stage);
+        statement = new Block(statements);
+    }
+
+    private void Deconstruct(IOperation target, IOperation value, DeconstructionInfo info, List<Statement> statements,
+        Dictionary<ISymbol, Storage> inputs, Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage)
+    {
+        // var (a, b) = ...: la declaración envuelve la tupla de destinos.
+        if (target is IDeclarationExpressionOperation declaration) target = declaration.Expression;
+        if (target is not ITupleOperation targets)
+        {
+            throw new NotSupportedException("The deconstruction target is not a tuple.");
+        }
+
+        while (value is IConversionOperation { IsImplicit: true } conversion) value = conversion.Operand;
+
+        // 1. Cada componente del valor, ya evaluado en una temporal.
+        var elements = new List<(Expression Value, IOperation? Source)>();
+        if (value is ITupleOperation tupleValue)
+        {
+            foreach (IOperation element in tupleValue.Elements)
+            {
+                ITypeSymbol elementType = element.Type ?? throw new NotSupportedException("A tuple element has no type.");
+                Storage temp = CreateTemporary(elementType, "__deconstruct", compilation, stage);
+                Expression elementValue = element is ITupleOperation nested
+                    ? ProcessTupleExpression(nested, inputs, outputs, compilation, stage)
+                    : ProcessExpression(element, inputs, outputs, compilation, stage)
+                      ?? throw new NotSupportedException("A tuple element did not produce an expression.");
+                statements.Add(new VariableDeclaration(temp, elementValue));
+                elements.Add((new StorageReference(temp), element));
+            }
+        }
+        else
+        {
+            ITypeSymbol valueType = value.Type ?? throw new NotSupportedException("The deconstructed value has no type.");
+            Storage whole = CreateTemporary(valueType, "__deconstruct", compilation, stage);
+            statements.Add(new VariableDeclaration(whole,
+                ProcessExpression(value, inputs, outputs, compilation, stage)
+                ?? throw new NotSupportedException("The deconstructed value did not produce an expression.")));
+
+            if (valueType.IsTupleType && valueType is INamedTypeSymbol tupleType)
+            {
+                for (int i = 0; i < tupleType.TupleElements.Length; i++)
+                {
+                    elements.Add((new StorageStructPropertyReference(new StorageReference(whole), "Item" + (i + 1)), null));
+                }
+            }
+            else if (info.Method is { } deconstruct)
+            {
+                // obj.Deconstruct(out a, out b): cada salida en su temporal.
+                var outTemps = new List<Storage>();
+                var arguments = new List<Expression>();
+                foreach (IParameterSymbol parameter in deconstruct.Parameters)
+                {
+                    Storage temp = CreateTemporary(parameter.Type, "__deconstruct", compilation, stage);
+                    statements.Add(new VariableDeclaration(temp, null));
+                    outTemps.Add(temp);
+                    arguments.Add(new StorageReference(temp));
+                }
+
+                if (deconstruct.IsExtensionMethod)
+                {
+                    throw new NotSupportedException("Deconstruct as an extension method is not supported.");
+                }
+
+                var (functionId, processed) = ProcessMethodCall(deconstruct, [], inputs, outputs, compilation, stage,
+                    preparedArguments: arguments, instance: new StorageReference(whole));
+                statements.Add(new FunctionCallStatement(functionId, processed));
+                elements.AddRange(outTemps.Select(t => ((Expression)new StorageReference(t), (IOperation?)null)));
+            }
+            else
+            {
+                throw new NotSupportedException($"'{valueType}' cannot be deconstructed.");
+            }
+        }
+
+        // 2. Las asignaciones, en orden.
+        for (int i = 0; i < targets.Elements.Length; i++)
+        {
+            IOperation element = targets.Elements[i];
+            if (element is IDiscardOperation) continue;
+
+            Expression elementValue = elements[i].Value;
+            if (element is IDeclarationExpressionOperation { Expression: ITupleOperation } or ITupleOperation)
+            {
+                // (a, (b, c)) = ...: se deconstruye la parte anidada desde su temporal.
+                Storage nestedTemp = CreateTemporary(element.Type!, "__deconstruct", compilation, stage);
+                statements.Add(new VariableDeclaration(nestedTemp, elementValue));
+                DeconstructFromStorage(element, nestedTemp, info.Nested.Length > i ? info.Nested[i] : default,
+                    statements, inputs, outputs, compilation, stage);
+                continue;
+            }
+
+            statements.Add(AssignTarget(element, elementValue, inputs, outputs, compilation, stage));
+        }
+    }
+
+    private void DeconstructFromStorage(IOperation target, Storage source, DeconstructionInfo info, List<Statement> statements,
+        Dictionary<ISymbol, Storage> inputs, Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage)
+    {
+        if (target is IDeclarationExpressionOperation declaration) target = declaration.Expression;
+        var targets = (ITupleOperation)target;
+        for (int i = 0; i < targets.Elements.Length; i++)
+        {
+            if (targets.Elements[i] is IDiscardOperation) continue;
+            Expression value = new StorageStructPropertyReference(new StorageReference(source), "Item" + (i + 1));
+            statements.Add(AssignTarget(targets.Elements[i], value, inputs, outputs, compilation, stage));
+        }
+    }
+
+    /// <summary>Un destino de la deconstrucción: variable nueva (var x), variable existente, campo o elemento.</summary>
+    private Statement AssignTarget(IOperation target, Expression value, Dictionary<ISymbol, Storage> inputs,
+        Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage)
+    {
+        if (target is IDeclarationExpressionOperation { Expression: ILocalReferenceOperation declared }) target = declared;
+
+        if (target is ILocalReferenceOperation { IsDeclaration: true, Local: { } local } && !_locals.ContainsKey(local))
+        {
+            Storage storage = CreateLocalStorage(local, compilation, stage);
+            storage = storage with { HumanName = UniqueLocalName(local.Name) };
+            _locals.Add(local, storage);
+            return new VariableDeclaration(storage, value);
+        }
+
+        Expression destination = ProcessExpression(target, inputs, outputs, compilation, stage)
+                                 ?? throw new NotSupportedException("A deconstruction target did not produce an expression.");
+        return new Assignment(destination, value);
+    }
+    
+    internal static ImmutableArray<CaptureInfo> CapturesOf(IMethodSymbol localFunction) =>
+        [.. CollectCaptures(localFunction, new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default))];
+
+    private static List<CaptureInfo> CollectCaptures(IMethodSymbol localFunction, HashSet<IMethodSymbol> visiting)
+    {
+        var captures = new List<CaptureInfo>();
+        if (localFunction.IsStatic || !visiting.Add(localFunction)) return captures;
+
+        SyntaxReference? reference = localFunction.DeclaringSyntaxReferences.FirstOrDefault();
+        if (reference is null) return captures;
+
+        SyntaxNode syntax = reference.GetSyntax();
+        if (ShaderProcessor.Sources.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax) is not ILocalFunctionOperation operation)
+        {
+            return captures;
+        }
+
+        void Add(ISymbol symbol, ITypeSymbol type, bool written)
+        {
+            int index = captures.FindIndex(c => SymbolEqualityComparer.Default.Equals(c.Symbol, symbol));
+            if (index < 0) captures.Add(new CaptureInfo(symbol, type, written));
+            else if (written && !captures[index].Written) captures[index] = captures[index] with { Written = true };
+        }
+
+        foreach (IOperation descendant in operation.Descendants())
+        {
+            switch (descendant)
+            {
+                case ILocalReferenceOperation local when !IsDeclaredInside(local.Local, localFunction):
+                    Add(local.Local, local.Local.Type, IsWritten(local));
+                    break;
+                case IParameterReferenceOperation parameter when !IsDeclaredInside(parameter.Parameter, localFunction):
+                    Add(parameter.Parameter, parameter.Parameter.Type, IsWritten(parameter));
+                    break;
+                case IInvocationOperation { TargetMethod.MethodKind: MethodKind.LocalFunction } call:
+                    // Lo que captura una función local anidada también tiene que llegar hasta aquí.
+                    foreach (CaptureInfo nested in CollectCaptures(call.TargetMethod.OriginalDefinition, visiting))
+                    {
+                        if (!IsDeclaredInside(nested.Symbol, localFunction)) Add(nested.Symbol, nested.Type, nested.Written);
+                    }
+
+                    break;
+            }
+        }
+
+        visiting.Remove(localFunction);
+        return captures;
+    }
+
+    /// <summary>¿El símbolo pertenece a la función local (o a algo declarado dentro de ella)?</summary>
+    private static bool IsDeclaredInside(ISymbol symbol, IMethodSymbol localFunction)
+    {
+        for (ISymbol? owner = symbol.ContainingSymbol; owner is not null; owner = owner.ContainingSymbol)
+        {
+            if (SymbolEqualityComparer.Default.Equals(owner, localFunction)) return true;
+            if (owner is IMethodSymbol { MethodKind: not (MethodKind.LocalFunction or MethodKind.AnonymousFunction) }) return false;
+        }
+
+        return false;
+    }
+
+    private static bool IsWritten(IOperation reference)
+    {
+        IOperation current = reference;
+        while (current.Parent is IFieldReferenceOperation or IPropertyReferenceOperation or IArrayElementReferenceOperation)
+        {
+            current = current.Parent;
+        }
+
+        return current.Parent switch
+        {
+            ISimpleAssignmentOperation assignment => assignment.Target == current,
+            ICompoundAssignmentOperation compound => compound.Target == current,
+            IIncrementOrDecrementOperation => true,
+            IArgumentOperation { Parameter.RefKind: RefKind.Ref or RefKind.Out } => true,
+            IDeconstructionAssignmentOperation => true,
+            _ => false
+        };
+    }
+    
+    private static readonly string ConstructorAttributeName = typeof(ConstructorMethodAttribute).FullName!;
+    private static readonly string ComponentwiseAttributeName = typeof(ComponentwiseOperatorAttribute).FullName!;
+    private static readonly string MatrixProductAttributeName = typeof(MatrixProductAttribute).FullName!;
+
+    internal static bool IsConstructorMethod(IMethodSymbol? method) =>
+        method is not null && HasAttribute(method.OriginalDefinition, ConstructorAttributeName);
+
+    /// <summary>Un operador de un vector o una matriz de las sintaxis (por componente, o el producto de matrices).</summary>
+    internal static bool IsComponentwiseOperator(IMethodSymbol? method) =>
+        method is not null && (HasAttribute(method.OriginalDefinition, ComponentwiseAttributeName) ||
+                               HasAttribute(method.OriginalDefinition, MatrixProductAttributeName));
+
+    private static bool HasAttribute(ISymbol symbol, string attributeName) =>
+        symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == attributeName);
+
+    private static bool IsVectorType(ITypeSymbol? type) =>
+        type is not null && type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == typeof(YotsubaShader.Language.Native.Types.Vector.VectorAttribute).FullName);
+
+    private static IRTypes.Vector VectorStorageOf(ITypeSymbol type, Compilation compilation, Stage stage) =>
+        ShaderProcessor.GetStorage(type, type.Name, null, StorageKind.Local, compilation, stage) as IRTypes.Vector
+        ?? throw new NotSupportedException($"'{type.ToDisplayString()}' is not a vector type.");
+
+    private static IRTypes.VectorComponentsType ScalarKindOf(ITypeSymbol type) => type.SpecialType switch
+    {
+        SpecialType.System_Single => IRTypes.VectorComponentsType.Float,
+        SpecialType.System_Int32 => IRTypes.VectorComponentsType.Int,
+        SpecialType.System_UInt32 => IRTypes.VectorComponentsType.Uint,
+        SpecialType.System_Double => IRTypes.VectorComponentsType.Double,
+        SpecialType.System_Boolean => IRTypes.VectorComponentsType.Bool,
+        _ when type.ToDisplayString() == "System.Half" => IRTypes.VectorComponentsType.Half,
+        _ => throw new NotSupportedException($"'{type.ToDisplayString()}' cannot be a vector component.")
+    };
+
+    /// <summary>
+    /// <c>float3(x, y, z)</c>, <c>new float4(xyz, w)</c>, <c>float3(1.0f)</c>, <c>float3(someInt3)</c>: los componentes de
+    /// los argumentos, en orden y convertidos al tipo del vector. Un único escalar se repite en todos.
+    /// </summary>
+    private Expression BuildVector(ITypeSymbol resultType, IMethodSymbol constructor, IReadOnlyList<IOperation> arguments,
+        Dictionary<ISymbol, Storage> inputs, Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage)
+    {
+        if (IsMatrixType(resultType))
+        {
+            return BuildMatrix(resultType, IsRowMajor(constructor), arguments, inputs, outputs, compilation, stage);
+        }
+
+        IRTypes.Vector vector = VectorStorageOf(resultType, compilation, stage);
+        var prelude = new List<Statement>();
+        var values = new List<Expression>();
+
+        foreach (IOperation argument in arguments)
+        {
+            Expression value = ProcessExpression(argument, inputs, outputs, compilation, stage)
+                               ?? throw new NotSupportedException("A constructor argument did not produce an expression.");
+            ITypeSymbol type = argument.Type
+                               ?? throw new NotSupportedException("A constructor argument has no type.");
+
+            foreach ((Expression component, IRTypes.VectorComponentsType kind) in Components(value, type, prelude, compilation, stage))
+            {
+                values.Add(ConvertComponent(component, kind, vector.ComponentsType));
+            }
+        }
+
+        if (values.Count == 1 && vector.ComponentsLength > 1)
+        {
+            Expression single = Stable(values[0], arguments[0].Type!, prelude, compilation, stage);
+            values = Enumerable.Repeat(single, vector.ComponentsLength).ToList();
+        }
+
+        if (values.Count != vector.ComponentsLength)
+        {
+            throw new NotSupportedException(
+                $"'{resultType.ToDisplayString()}' has {vector.ComponentsLength} components, but the arguments give {values.Count}.");
+        }
+
+        Expression built = new VectorExpression(values, vector.ComponentsType);
+        return prelude.Count == 0 ? built : new SequenceExpression(prelude, built);
+    }
+
+    /// <summary><c>a + b</c>, <c>v * 2.0f</c>, <c>a &lt; b</c>...: la operación escalar en cada par de componentes.</summary>
+    private Expression BuildComponentwiseBinary(BinaryOperatorKind operatorKind, IMethodSymbol operatorMethod,
+        Expression left, ITypeSymbol leftType, Expression right, ITypeSymbol rightType, Compilation compilation, Stage stage)
+    {
+        // m * v, v * m, m * n en GLSL, MSL y WGSL: el producto de álgebra lineal.
+        if (HasAttribute(operatorMethod.OriginalDefinition, MatrixProductAttributeName))
+        {
+            return new IntrinsicCallExpression(GPUIntrinsic.MatrixMultiply, [left, right],
+                [StorageOf(operatorMethod.Parameters[0].Type, compilation, stage), StorageOf(operatorMethod.Parameters[1].Type, compilation, stage)],
+                StorageOf(operatorMethod.ReturnType, compilation, stage));
+        }
+
+        if (IsMatrixType(operatorMethod.ReturnType))
+        {
+            return BuildMatrixBinary(operatorKind, operatorMethod, left, leftType, right, rightType, compilation, stage);
+        }
+
+        IRTypes.Vector result = VectorStorageOf(operatorMethod.ReturnType, compilation, stage);
+        var prelude = new List<Statement>();
+        List<(Expression Value, IRTypes.VectorComponentsType Kind)> a = Spread(left, leftType, result.ComponentsLength, prelude, compilation, stage);
+        List<(Expression Value, IRTypes.VectorComponentsType Kind)> b = Spread(right, rightType, result.ComponentsLength, prelude, compilation, stage);
+
+        // Cada lado toma el tipo de componente del parámetro del operador (v * 2 multiplica por 2.0f).
+        IRTypes.VectorComponentsType leftKind = KindOf(operatorMethod.Parameters[0].Type, compilation, stage);
+        IRTypes.VectorComponentsType rightKind = KindOf(operatorMethod.Parameters[1].Type, compilation, stage);
+        BinaryOperator op = GetBinaryOperator(operatorKind, leftKind == IRTypes.VectorComponentsType.Bool);
+        var values = new List<Expression>(result.ComponentsLength);
+        for (int i = 0; i < result.ComponentsLength; i++)
+        {
+            values.Add(new BinaryExpression(op,
+                ConvertComponent(a[i].Value, a[i].Kind, leftKind),
+                ConvertComponent(b[i].Value, b[i].Kind, rightKind)));
+        }
+
+        Expression built = new VectorExpression(values, result.ComponentsType);
+        return prelude.Count == 0 ? built : new SequenceExpression(prelude, built);
+    }
+
+    /// <summary><c>-v</c>, <c>!b</c>, <c>~i</c> en cada componente.</summary>
+    private Expression BuildComponentwiseUnary(UnaryOperatorKind operatorKind, IMethodSymbol operatorMethod,
+        Expression operand, ITypeSymbol operandType, Compilation compilation, Stage stage)
+    {
+        if (IsMatrixType(operatorMethod.ReturnType))
+        {
+            return BuildMatrixUnary(operatorKind, operatorMethod, operand, operandType, compilation, stage);
+        }
+
+        IRTypes.Vector result = VectorStorageOf(operatorMethod.ReturnType, compilation, stage);
+        var prelude = new List<Statement>();
+        List<(Expression Value, IRTypes.VectorComponentsType Kind)> components = Spread(operand, operandType, result.ComponentsLength, prelude, compilation, stage);
+
+        Func<Expression, Expression> apply = operatorKind switch
+        {
+            UnaryOperatorKind.Minus => value => new UnaryExpression(UnaryOperator.Negate, value),
+            UnaryOperatorKind.Not => value => new UnaryExpression(UnaryOperator.LogicalNot, value),
+            UnaryOperatorKind.BitwiseNegation => value => new UnaryExpression(UnaryOperator.BitwiseNot, value),
+            UnaryOperatorKind.Plus => value => value,
+            _ => throw new NotSupportedException($"The unary operator '{operatorKind}' is not supported on vectors.")
+        };
+
+        Expression built = new VectorExpression(components.Select(c => apply(c.Value)).ToList(), result.ComponentsType);
+        return prelude.Count == 0 ? built : new SequenceExpression(prelude, built);
+    }
+
+    private static IRTypes.VectorComponentsType KindOf(ITypeSymbol type, Compilation compilation, Stage stage) =>
+        IsVectorType(type) ? VectorStorageOf(type, compilation, stage).ComponentsType : ScalarKindOf(type);
+
+    /// <summary>Los componentes de un operando; un escalar se repite <paramref name="count"/> veces.</summary>
+    private List<(Expression Value, IRTypes.VectorComponentsType Kind)> Spread(Expression value, ITypeSymbol type, int count,
+        List<Statement> prelude, Compilation compilation, Stage stage)
+    {
+        if (IsVectorType(type)) return Components(value, type, prelude, compilation, stage);
+
+        Expression scalar = Stable(value, type, prelude, compilation, stage);
+        IRTypes.VectorComponentsType kind = ScalarKindOf(type);
+        return Enumerable.Repeat((scalar, kind), count).ToList();
+    }
+
+    /// <summary>Un escalar tal cual; un vector, una referencia a cada componente (el vector se evalúa una sola vez).</summary>
+    private List<(Expression Value, IRTypes.VectorComponentsType Kind)> Components(Expression value, ITypeSymbol type,
+        List<Statement> prelude, Compilation compilation, Stage stage)
+    {
+        if (!IsVectorType(type)) return [(value, ScalarKindOf(type))];
+
+        IRTypes.Vector vector = VectorStorageOf(type, compilation, stage);
+        Expression source = Stable(value, type, prelude, compilation, stage);
+        IReadOnlyList<string> names = vector.ComponentNames ?? ShaderProcessor.GetVectorComponentNames(type);
+
+        return names
+            .Select(name => ((Expression)new StorageStructPropertyReference(source, name), vector.ComponentsType))
+            .ToList();
+    }
+
+    /// <summary>Si leer la expresión varias veces repetiría trabajo o efectos, se guarda antes en una temporal.</summary>
+    private Expression Stable(Expression value, ITypeSymbol type, List<Statement> prelude, Compilation compilation, Stage stage)
+    {
+        if (value is StorageReference or Literal) return value;
+
+        Storage temporary = CreateTemporary(type, "part", compilation, stage);
+        prelude.Add(new VariableDeclaration(temporary, value));
+        return new StorageReference(temporary);
+    }
+
+    // ------------------------------------------------------------------------------------------------ matrices
+
+    private static bool IsMatrixType(ITypeSymbol? type) =>
+        type is not null && type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == typeof(YotsubaShader.Language.Native.Types.Matrix.MatrixAttribute).FullName);
+
+    private static IRTypes.Matrix MatrixStorageOf(ITypeSymbol type, Compilation compilation, Stage stage) =>
+        ShaderProcessor.GetStorage(type, type.Name, null, StorageKind.Local, compilation, stage) as IRTypes.Matrix
+        ?? throw new NotSupportedException($"'{type.ToDisplayString()}' is not a matrix of float, double or half.");
+
+    private static Storage StorageOf(ITypeSymbol type, Compilation compilation, Stage stage) =>
+        ShaderProcessor.GetStorage(type, type.Name, null, StorageKind.Local, compilation, stage);
+
+    private static IRTypes.VectorComponentsType ComponentKindOf(IRTypes.Matrix matrix) => matrix.ComponentsType switch
+    {
+        IRTypes.MatrixComponentType.Double => IRTypes.VectorComponentsType.Double,
+        IRTypes.MatrixComponentType.Half => IRTypes.VectorComponentsType.Half,
+        _ => IRTypes.VectorComponentsType.Float
+    };
+
+    private static bool IsRowMajor(IMethodSymbol constructor) =>
+        constructor.OriginalDefinition.GetAttributes()
+            .Where(a => a.AttributeClass?.ToDisplayString() == ConstructorAttributeName)
+            .SelectMany(a => a.NamedArguments)
+            .Any(argument => argument.Key == nameof(ConstructorMethodAttribute.RowMajor) && argument.Value.Value is true);
+
+    private static Literal Constant(IRTypes.VectorComponentsType kind, int value) => kind switch
+    {
+        IRTypes.VectorComponentsType.Double => new DoubleLiteral(value),
+        IRTypes.VectorComponentsType.Half => new HalfLiteral(value),
+        _ => new FloatLiteral(value)
+    };
+
+    /// <summary>
+    /// Cada elemento de una matriz ya evaluada (<paramref name="source"/> es una referencia estable): por columna, la
+    /// lista de sus componentes, como m.C1.Y.
+    /// </summary>
+    private static List<List<Expression>> MatrixElements(Expression source, ITypeSymbol type, Compilation compilation, Stage stage)
+    {
+        List<IFieldSymbol> columns = MatrixColumnFields(type);
+        var result = new List<List<Expression>>(columns.Count);
+        foreach (IFieldSymbol column in columns)
+        {
+            IRTypes.Vector vector = VectorStorageOf(column.Type, compilation, stage);
+            IReadOnlyList<string> names = vector.ComponentNames ?? ShaderProcessor.GetVectorComponentNames(column.Type);
+            var columnReference = new StorageStructPropertyReference(source, column.Name);
+            result.Add(names.Select(name => (Expression)new StorageStructPropertyReference(columnReference, name)).ToList());
+        }
+
+        return result;
+    }
+
+    /// <summary>Los campos [MatrixColumn] de una matriz, en orden.</summary>
+    private static List<IFieldSymbol> MatrixColumnFields(ITypeSymbol type) =>
+        type.GetMembers()
+            .OfType<IFieldSymbol>()
+            .Select(field => (Field: field, Attribute: field.GetAttributes().FirstOrDefault(a =>
+                a.AttributeClass?.ToDisplayString() == typeof(YotsubaShader.Language.Native.Types.Matrix.MatrixColumnAttribute).FullName)))
+            .Where(column => column.Attribute is not null && !column.Field.IsStatic)
+            .OrderBy(column => (int)column.Attribute!.ConstructorArguments[0].Value!)
+            .Select(column => column.Field)
+            .ToList();
+
+    private static Expression WithPrelude(List<Statement> prelude, Expression value) =>
+        prelude.Count == 0 ? value : new SequenceExpression(prelude, value);
+
+    private static MatrixExpression MatrixOf(IRTypes.Matrix matrix, Func<int, int, Expression> element)
+    {
+        IRTypes.VectorComponentsType kind = ComponentKindOf(matrix);
+        var columns = new List<Expression>((int)matrix.Columns);
+        for (int j = 0; j < matrix.Columns; j++)
+        {
+            int column = j;
+            columns.Add(new VectorExpression(
+                Enumerable.Range(0, (int)matrix.Rows).Select(i => element(column, i)).ToList(), kind));
+        }
+
+        return new MatrixExpression(matrix, columns);
+    }
+
+    /// <summary>
+    /// mat3(c0, c1, c2), float2x2(m00, m01, m10, m11), mat3(1.0) (diagonal), mat3(m4) (cortada o completada con la
+    /// identidad). Los componentes llenan la matriz por columnas, o por filas si el constructor es RowMajor (HLSL).
+    /// </summary>
+    private Expression BuildMatrix(ITypeSymbol resultType, bool rowMajor, IReadOnlyList<IOperation> arguments,
+        Dictionary<ISymbol, Storage> inputs, Dictionary<ISymbol, Storage> outputs, Compilation compilation, Stage stage)
+    {
+        IRTypes.Matrix matrix = MatrixStorageOf(resultType, compilation, stage);
+        IRTypes.VectorComponentsType kind = ComponentKindOf(matrix);
+        var prelude = new List<Statement>();
+
+        var values = new List<(Expression Value, ITypeSymbol Type)>();
+        foreach (IOperation argument in arguments)
+        {
+            values.Add((ProcessExpression(argument, inputs, outputs, compilation, stage)
+                        ?? throw new NotSupportedException("A constructor argument did not produce an expression."),
+                argument.Type ?? throw new NotSupportedException("A constructor argument has no type.")));
+        }
+
+        // Desde otra matriz: lo que no cabe se corta y lo que falta es la identidad.
+        if (values.Count == 1 && IsMatrixType(values[0].Type))
+        {
+            IRTypes.Matrix source = MatrixStorageOf(values[0].Type, compilation, stage);
+            IRTypes.VectorComponentsType sourceKind = ComponentKindOf(source);
+            Expression stable = Stable(values[0].Value, values[0].Type, prelude, compilation, stage);
+            List<List<Expression>> elements = MatrixElements(stable, values[0].Type, compilation, stage);
+            List<IFieldSymbol> sourceColumns = MatrixColumnFields(values[0].Type);
+
+            MatrixExpression resized = MatrixOf(matrix, (j, i) =>
+                j < source.Columns && i < source.Rows
+                    ? ConvertComponent(elements[j][i], sourceKind, kind)
+                    : Constant(kind, i == j ? 1 : 0));
+
+            // Una columna que pasa entera y sin convertir se copia tal cual (m[0]) en lugar de componente a componente.
+            if (source.Rows == matrix.Rows && sourceKind == kind)
+            {
+                resized = resized with
+                {
+                    Columns = resized.Columns
+                        .Select((column, j) => j < source.Columns ? new StorageStructPropertyReference(stable, sourceColumns[j].Name) : column)
+                        .ToList()
+                };
+            }
+
+            return WithPrelude(prelude, resized);
+        }
+
+        // mat3(c0, c1, c2): cada argumento ya es una columna.
+        if (!rowMajor && values.Count == matrix.Columns &&
+            values.All(v => IsVectorType(v.Type) &&
+                            VectorStorageOf(v.Type, compilation, stage) is { } column &&
+                            column.ComponentsLength == matrix.Rows && column.ComponentsType == kind))
+        {
+            return new MatrixExpression(matrix, values.Select(v => v.Value).ToList());
+        }
+
+        // Un escalar: la diagonal, con cero en el resto (mat3(1.0) es la identidad).
+        if (values.Count == 1 && !IsVectorType(values[0].Type))
+        {
+            Expression scalar = ConvertComponent(Stable(values[0].Value, values[0].Type, prelude, compilation, stage),
+                ScalarKindOf(values[0].Type), kind);
+
+            return WithPrelude(prelude, MatrixOf(matrix, (j, i) => i == j ? scalar : Constant(kind, 0)));
+        }
+
+        // Escalares y vectores: sus componentes en orden, por columnas o por filas.
+        var components = new List<Expression>();
+        foreach ((Expression value, ITypeSymbol type) in values)
+        {
+            foreach ((Expression component, IRTypes.VectorComponentsType componentKind) in Components(value, type, prelude, compilation, stage))
+            {
+                components.Add(ConvertComponent(component, componentKind, kind));
+            }
+        }
+
+        int rows = (int)matrix.Rows, columns = (int)matrix.Columns;
+        if (components.Count != rows * columns)
+        {
+            throw new NotSupportedException(
+                $"'{resultType.ToDisplayString()}' has {rows * columns} components, but the arguments give {components.Count}.");
+        }
+
+        return WithPrelude(prelude, MatrixOf(matrix, (j, i) => components[rowMajor ? i * columns + j : j * rows + i]));
+    }
+
+    /// <summary>
+    /// m + n, m - n, m * 2.0, m / 2.0 y, en HLSL, m * n y m / n por componente. Lo que SPIR-V tiene para matrices
+    /// (OpMatrixTimesScalar) se usa directamente; el resto se hace elemento a elemento.
+    /// </summary>
+    private Expression BuildMatrixBinary(BinaryOperatorKind operatorKind, IMethodSymbol operatorMethod,
+        Expression left, ITypeSymbol leftType, Expression right, ITypeSymbol rightType, Compilation compilation, Stage stage)
+    {
+        IRTypes.Matrix result = MatrixStorageOf(operatorMethod.ReturnType, compilation, stage);
+        IRTypes.VectorComponentsType kind = ComponentKindOf(result);
+        bool leftMatrix = IsMatrixType(leftType), rightMatrix = IsMatrixType(rightType);
+
+        // m * s, s * m y m / s (como m * (1 / s)) son OpMatrixTimesScalar. SPIR-V no tiene constantes half a mano aquí.
+        if (leftMatrix != rightMatrix && kind != IRTypes.VectorComponentsType.Half &&
+            (operatorKind == BinaryOperatorKind.Multiply || operatorKind == BinaryOperatorKind.Divide && leftMatrix))
+        {
+            int scalarIndex = leftMatrix ? 1 : 0;
+            Expression scalar = ConvertComponent(leftMatrix ? right : left, ScalarKindOf(leftMatrix ? rightType : leftType), kind);
+            if (operatorKind == BinaryOperatorKind.Divide)
+            {
+                scalar = new BinaryExpression(BinaryOperator.Divide, Constant(kind, 1), scalar);
+            }
+
+            return new IntrinsicCallExpression(GPUIntrinsic.MatrixMultiply, [leftMatrix ? left : right, scalar],
+                [result, StorageOf(operatorMethod.Parameters[scalarIndex].Type, compilation, stage)], result);
+        }
+
+        // HLSL: m * n multiplica elemento a elemento.
+        if (operatorKind == BinaryOperatorKind.Multiply && leftMatrix && rightMatrix)
+        {
+            return new IntrinsicCallExpression(GPUIntrinsic.MatrixComponentMultiply, [left, right], [result, result], result);
+        }
+
+        var prelude = new List<Statement>();
+        Func<int, int, Expression> a = Operand(left, leftType, leftMatrix, kind, prelude, compilation, stage);
+        Func<int, int, Expression> b = Operand(right, rightType, rightMatrix, kind, prelude, compilation, stage);
+        BinaryOperator op = GetBinaryOperator(operatorKind);
+
+        return WithPrelude(prelude, MatrixOf(result, (j, i) => new BinaryExpression(op, a(j, i), b(j, i))));
+    }
+
+    /// <summary>Un operando de una operación elemento a elemento: un elemento de la matriz, o el escalar en todos.</summary>
+    private Func<int, int, Expression> Operand(Expression value, ITypeSymbol type, bool isMatrix, IRTypes.VectorComponentsType kind,
+        List<Statement> prelude, Compilation compilation, Stage stage)
+    {
+        if (isMatrix)
+        {
+            IRTypes.VectorComponentsType from = ComponentKindOf(MatrixStorageOf(type, compilation, stage));
+            List<List<Expression>> elements = MatrixElements(Stable(value, type, prelude, compilation, stage), type, compilation, stage);
+            return (j, i) => ConvertComponent(elements[j][i], from, kind);
+        }
+
+        Expression scalar = ConvertComponent(Stable(value, type, prelude, compilation, stage), ScalarKindOf(type), kind);
+        return (_, _) => scalar;
+    }
+
+    /// <summary>-m es m * -1 (OpMatrixTimesScalar); en half, cada elemento se niega.</summary>
+    private Expression BuildMatrixUnary(UnaryOperatorKind operatorKind, IMethodSymbol operatorMethod,
+        Expression operand, ITypeSymbol operandType, Compilation compilation, Stage stage)
+    {
+        IRTypes.Matrix result = MatrixStorageOf(operatorMethod.ReturnType, compilation, stage);
+        IRTypes.VectorComponentsType kind = ComponentKindOf(result);
+
+        if (operatorKind == UnaryOperatorKind.Plus) return operand;
+        if (operatorKind != UnaryOperatorKind.Minus)
+        {
+            throw new NotSupportedException($"The unary operator '{operatorKind}' is not supported on matrices.");
+        }
+
+        if (kind != IRTypes.VectorComponentsType.Half)
+        {
+            ITypeSymbol scalarType = compilation.GetSpecialType(kind == IRTypes.VectorComponentsType.Double
+                ? SpecialType.System_Double
+                : SpecialType.System_Single);
+            return new IntrinsicCallExpression(GPUIntrinsic.MatrixMultiply, [operand, Constant(kind, -1)],
+                [result, StorageOf(scalarType, compilation, stage)], result);
+        }
+
+        var prelude = new List<Statement>();
+        Func<int, int, Expression> element = Operand(operand, operandType, true, kind, prelude, compilation, stage);
+        return WithPrelude(prelude, MatrixOf(result, (j, i) => new UnaryExpression(UnaryOperator.Negate, element(j, i))));
+    }
+
+    private static Expression ConvertComponent(Expression value, IRTypes.VectorComponentsType from, IRTypes.VectorComponentsType to)
+    {
+        if (from == to) return value;
+
+        if (from is IRTypes.VectorComponentsType.Bool or IRTypes.VectorComponentsType.Half)
+        {
+            throw new NotSupportedException($"A {from} component cannot be converted to {to}.");
+        }
+
+        ScalarType target = to switch
+        {
+            IRTypes.VectorComponentsType.Float => ScalarType.Float32,
+            IRTypes.VectorComponentsType.Int => ScalarType.Int32,
+            IRTypes.VectorComponentsType.Uint => ScalarType.UInt32,
+            IRTypes.VectorComponentsType.Double => ScalarType.Float64,
+            _ => throw new NotSupportedException($"A {from} component cannot be converted to {to}.")
+        };
+
+        return new NumericConversion(value, target);
+    }
+    
+    private static readonly string IntrinsicAttributeName = typeof(IntrinsicMethodAttribute).FullName!;
+
+    /// <summary>La intrínseca que implementa <paramref name="method"/>, si es una.</summary>
+    internal static bool TryGetIntrinsic(IMethodSymbol method, out GPUIntrinsic intrinsic)
+    {
+        intrinsic = default;
+        method = method.OriginalDefinition;
+
+        foreach (AttributeData attribute in method.GetAttributes())
+        {
+            if (attribute.AttributeClass?.ToDisplayString() != IntrinsicAttributeName) continue;
+
+            string name = ((Intrinsic)(int)attribute.ConstructorArguments[0].Value!).ToString();
+            return Enum.TryParse(name, out intrinsic);
+        }
+
+        string key = $"{method.ContainingType.ToDisplayString()}.{method.Name}";
+        if (!CSharpIntrinsicToIntrinsicGPU.Map.TryGetValue(key, out Intrinsic mapped)) return false;
+
+        // Math.Round redondea al par (banker's rounding): es RoundEven, no el Round "sin especificar" de GLSL.
+        // Math.Round(x, digits) o con MidpointRounding no tienen equivalente en la GPU.
+        if (mapped == Intrinsic.Round && method.Parameters.Length != 1) return false;
+        if (mapped == Intrinsic.Round) mapped = Intrinsic.RoundEven;
+
+        return Enum.TryParse(mapped.ToString(), out intrinsic);
+    }
+
+    private static bool IsSystemMath(IMethodSymbol method) =>
+        method.ContainingType.ToDisplayString() is "System.Math" or "System.MathF";
+
+    private static Storage? StorageOfType(ITypeSymbol type, string name, Compilation compilation, Stage stage)
+    {
+        StorageKind kind = StorageKind.Local;
+        foreach (AttributeData attribute in type.GetAttributes())
+        {
+            string? attributeName = attribute.AttributeClass?.Name;
+            if (attributeName is "TextureAttribute") { kind = StorageKind.Texture; break; }
+            if (attributeName is "SamplerAttribute") kind = StorageKind.Sampler;
+        }
+
+        try
+        {
+            return ShaderProcessor.GetStorage(type, name, null, kind, compilation, stage);
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private IOperation[] OrderedArguments(IInvocationOperation operation) =>
+        operation.Arguments
+            .OrderBy(argument => argument.Parameter?.Ordinal
+                                 ?? throw new NotSupportedException(
+                                     $"No se pudo resolver un parámetro de '{operation.TargetMethod.Name}'."))
+            .Select(argument => argument.Value)
+            .ToArray();
+
+    /// <summary>
+    /// Convierte la llamada en una intrínseca si lo es. <paramref name="asFloat"/> reduce una llamada de
+    /// <c>Math</c> (que trabaja en double) a float cuando sus argumentos son floats ensanchados: el idioma
+    /// <c>(float)Math.Sin(x)</c>.
+    /// </summary>
+    private bool TryProcessIntrinsicCall(
+        IInvocationOperation operation,
+        Dictionary<ISymbol, Storage> inputs,
+        Dictionary<ISymbol, Storage> outputs,
+        Compilation compilation,
+        Stage stage,
+        bool asFloat,
+        out GPUIntrinsic intrinsic,
+        out List<Expression> arguments,
+        out List<Storage?> argumentTypes,
+        out Storage? resultType)
+    {
+        arguments = [];
+        argumentTypes = [];
+        resultType = null;
+
+        IMethodSymbol method = operation.TargetMethod;
+        if (!TryGetIntrinsic(method, out intrinsic)) return false;
+
+        IOperation[] orderedArguments = OrderedArguments(operation);
+        Storage? floatType = null;
+
+        if (asFloat)
+        {
+            floatType = new IRTypes.Float("float", StorageKind.Local, null);
+        }
+
+        // new level(x), new bias(x), new gradient2d(dx, dy)...: se sustituyen por sus argumentos.
+        var ordered = new List<(IOperation Value, ITypeSymbol Type)>();
+        for (int i = 0; i < orderedArguments.Length; i++)
+        {
+            IOperation candidate = orderedArguments[i];
+            while (candidate is IConversionOperation { IsImplicit: true } implicitConversion)
+            {
+                candidate = implicitConversion.Operand;
+            }
+
+            if (candidate is IObjectCreationOperation creation &&
+                creation.Type!.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == typeof(IntrinsicOptionAttribute).FullName))
+            {
+                foreach (IArgumentOperation inner in creation.Arguments.OrderBy(a => a.Parameter!.Ordinal))
+                {
+                    ordered.Add((inner.Value, inner.Parameter!.Type));
+                }
+            }
+            else
+            {
+                ordered.Add((orderedArguments[i], method.Parameters[i].Type));
+            }
+        }
+
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            IOperation value = ordered[i].Value;
+            Expression argument;
+
+            if (asFloat)
+            {
+                // Quita el ensanchamiento float -> double o baja la constante a float.
+                if (value is IConversionOperation { Operand.Type.SpecialType: SpecialType.System_Single } widening)
+                {
+                    value = widening.Operand;
+                }
+
+                argument = value.ConstantValue is { HasValue: true, Value: IConvertible constant } &&
+                           value.Type?.SpecialType != SpecialType.System_Single
+                    ? new FloatLiteral(Convert.ToSingle(constant, System.Globalization.CultureInfo.InvariantCulture))
+                    : ProcessExpression(value, inputs, outputs, compilation, stage)
+                      ?? throw new NotSupportedException($"El argumento de '{method.Name}' no produjo una expresión.");
+                argumentTypes.Add(floatType);
+            }
+            else
+            {
+                argument = ProcessExpression(value, inputs, outputs, compilation, stage)
+                           ?? throw new NotSupportedException($"El argumento de '{method.Name}' no produjo una expresión.");
+                argumentTypes.Add(StorageOfType(ordered[i].Type, "arg" + i, compilation, stage));
+            }
+
+            arguments.Add(argument);
+        }
+
+        // CalculateLevelOfDetailUnclamped comparte intrínseca con la versión con clamp: el LOD sin clamp es la
+        // segunda componente de OpImageQueryLod, que se indica con un literal final.
+        if (method.Name.EndsWith("Unclamped") && intrinsic.ToString().StartsWith("QueryLod"))
+        {
+            arguments.Add(new IntLiteral("1", true));
+            argumentTypes.Add(new IRTypes.Int("component", StorageKind.Local, null) { Bits = 32, Signed = true });
+        }
+
+        // MSL no distingue el acceso en el tipo del stub (texture2d<T>): si la textura se lee o escribe como
+        // imagen, pasa a ser de almacenamiento.
+        string intrinsicName = intrinsic.ToString();
+        if ((intrinsicName.StartsWith("ImageLoad") || intrinsicName.StartsWith("ImageStore")) &&
+            arguments.Count > 0 && arguments[0] is StorageReference { Storage: IRTypes.Texture { Usage: IRTypes.TextureUsage.Sampled } sampledTexture })
+        {
+            sampledTexture.Usage = IRTypes.TextureUsage.Storage;
+        }
+
+        if (!method.ReturnsVoid)
+        {
+            resultType = asFloat
+                ? floatType
+                : StorageOfType(method.ReturnType, "__result", compilation, stage);
+        }
+
+        return true;
+    }
+
+    /// <summary>El caso de `(float)Math.X(...)` con argumentos float: se resuelve en float y sin ida y vuelta por double.</summary>
+    private Expression? TryProcessFloatMathConversion(
+        IConversionOperation conversion,
+        Dictionary<ISymbol, Storage> inputs,
+        Dictionary<ISymbol, Storage> outputs,
+        Compilation compilation,
+        Stage stage)
+    {
+        if (conversion.Type?.SpecialType != SpecialType.System_Single) return null;
+        if (conversion.Operand is not IInvocationOperation invocation) return null;
+        if (!IsSystemMath(invocation.TargetMethod) ||
+            invocation.TargetMethod.ReturnType.SpecialType != SpecialType.System_Double) return null;
+        if (!invocation.Arguments.All(argument => argument.Parameter?.Type.SpecialType == SpecialType.System_Double))
+            return null;
+
+        bool allFloat = invocation.Arguments.All(argument =>
+            argument.Value is IConversionOperation { Operand.Type.SpecialType: SpecialType.System_Single } ||
+            argument.Value.ConstantValue.HasValue);
+        if (!allFloat) return null;
+
+        if (!TryProcessIntrinsicCall(invocation, inputs, outputs, compilation, stage, asFloat: true,
+                out GPUIntrinsic intrinsic, out var arguments, out var argumentTypes, out var resultType))
+        {
+            return null;
+        }
+
+        return BuildIntrinsicExpression(invocation.TargetMethod, intrinsic, arguments, argumentTypes, resultType);
+    }
+
+    private static Expression BuildIntrinsicExpression(
+        IMethodSymbol method,
+        GPUIntrinsic intrinsic,
+        List<Expression> arguments,
+        List<Storage?> argumentTypes,
+        Storage? resultType)
+    {
+        // Math.Log(x, newBase) = ln(x) / ln(newBase)
+        if (intrinsic == GPUIntrinsic.Log && arguments.Count == 2 && IsSystemMath(method))
+        {
+            var left = new IntrinsicCallExpression(GPUIntrinsic.Log, [arguments[0]], [argumentTypes[0]], resultType);
+            var right = new IntrinsicCallExpression(GPUIntrinsic.Log, [arguments[1]], [argumentTypes[1]], resultType);
+            return new BinaryExpression(BinaryOperator.Divide, left, right);
+        }
+
+        return new IntrinsicCallExpression(intrinsic, arguments, argumentTypes, resultType);
+    }
 }
