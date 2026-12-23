@@ -74,12 +74,13 @@ internal static class InterfaceLocationAllocator
             }
         }
 
-        bool inheritsFromVertex = input == StorageKind.Input && function.Stage != Stage.Vertex;
+        bool isVertexOutput = input == StorageKind.Output && function.Stage == Stage.Vertex;
+        bool usesLinked = isVertexOutput || (input == StorageKind.Input && function.Stage != Stage.Vertex);
         
         foreach (var (leaf, id) in leaves)
         {
             if (leaf.Slot is VertexSlot semantic &&
-                inheritsFromVertex &&
+                usesLinked &&
                 linked.TryGetValue(semantic.Semantic, out int inherited))
             {
                 Reserve(inherited, leaf);
@@ -94,13 +95,13 @@ internal static class InterfaceLocationAllocator
                 continue;
 
             int count = LocationCount(leaf);
-            while (Enumerable.Range(next, count).Any(used.ContainsKey))
+            while (Enumerable.Range(next, count).Any(l => used.ContainsKey(l) || (isVertexOutput && linked.Values.Contains(l))))
                 next++;
 
             Reserve(next, leaf);
             result[id] = next;
 
-            if (input == StorageKind.Output && function.Stage == Stage.Vertex)
+            if (isVertexOutput)
                 linked.TryAdd(semantic.Semantic, next);
 
             next += count;
