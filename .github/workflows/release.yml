@@ -309,3 +309,23 @@ jobs:
           find cli-artifacts -type f -print0 | while IFS= read -r -d '' archive; do
             gh release upload "$RELEASE_TAG" "$archive" --clobber
           done
+
+  # The Hub is built and released from its own repository. Its newest installers are copied here as they are,
+  # so that every compiler release offers them next to the CLI archives.
+  hub-installers:
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Attach the Hub installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release download --repo KMemphis/Yotsuba-Shader-Hub --dir hub \
+            --pattern 'Yotsuba-Shader-Hub-*.exe' \
+            --pattern 'Yotsuba-Shader-Hub-*.pkg' \
+            --pattern 'Yotsuba-Shader-Hub-*.AppImage'
+          test "$(find hub -type f | wc -l)" -eq 6
+          gh release upload "$RELEASE_TAG" hub/* --repo "$GITHUB_REPOSITORY" --clobber
