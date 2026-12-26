@@ -6,9 +6,23 @@
 
 ## Compiles to
 
-| Graphics APIs | Engines (plugins) |
+| API / Engine | Format |
 | --- | --- |
-| SPIR-V (Vulkan), HLSL (DirectX), GLSL, GLSL ES, Metal (MSL), WGSL (WebGPU), CUDA, C++ | MonoGame, KNI, FNA, Godot, Unity |
+| Vulkan | SPIR-V (`.spv`) |
+| DirectX | HLSL (`.hlsl`) |
+| OpenGL | GLSL (`.glsl`) |
+| OpenGL ES, WebGL | GLSL ES (`.gles`) |
+| Metal | MSL (`.msl`) |
+| WebGPU | WGSL (`.wgsl`) |
+| CUDA | CUDA C++ (`.cu`) |
+| CPU | C++ (`.cpp`) |
+| MonoGame | MonoGame effect (`.mgfx`) |
+| KNI | KNI effect (`.knifx`) |
+| FNA | FNA effect (`.fxb`) |
+| Godot | Godot Shading Language (`.gdshader`) |
+| Unity | ShaderLab (`.shader`), compute shader (`.compute`) |
+
+CUDA and the engine formats are plugins, installed the first time you use them.
 
 Vertex, fragment and compute stages. Write in the vocabulary you already know (HLSL, GLSL, Metal, Vulkan or WGSL style); the output target is chosen separately when you compile.
 
