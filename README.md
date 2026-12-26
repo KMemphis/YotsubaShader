@@ -1,3 +1,19 @@
+# YotsubaShader
+
+**Write shaders in C# and compile them to the backend you need.**
+
+[Website](https://yotsubashader.com) · [Documentation](https://learn.yotsubashader.com) · [Playground](https://yotsubashader.com/playground/) · [Releases](https://github.com/KMemphis/YotsubaShader/releases)
+
+## Compiles to
+
+| Graphics APIs | Engines (plugins) |
+| --- | --- |
+| SPIR-V (Vulkan), HLSL (DirectX), GLSL, GLSL ES, Metal (MSL), WGSL (WebGPU), CUDA, C++ | MonoGame, KNI, FNA, Godot, Unity |
+
+Vertex, fragment and compute stages. Write in the vocabulary you already know (HLSL, GLSL, Metal, Vulkan or WGSL style); the output target is chosen separately when you compile.
+
+## Made with YotsubaShader
+
 <p align="center">
   <a href="https://learn.yotsubashader.com/en/examples/geode-ancient/"><img src="assets/shaders/geode-ancient.webp" alt="Geode Ancient, with the model before the shader in the corner" width="32%"></a>
   <a href="https://learn.yotsubashader.com/en/examples/dawn-valkyrie/"><img src="assets/shaders/dawn-valkyrie.webp" alt="Dawn Valkyrie, with the model before the shader in the corner" width="32%"></a>
@@ -176,20 +192,6 @@
 </table>
 
 </details>
-
-# YotsubaShader
-
-**Write shaders in C# and compile them to the backend you need.**
-
-[Website](https://yotsubashader.com) · [Documentation](https://learn.yotsubashader.com) · [Playground](https://yotsubashader.com/playground/) · [Releases](https://github.com/KMemphis/YotsubaShader/releases)
-
-## Compiles to
-
-| Graphics APIs | Engines (plugins) |
-| --- | --- |
-| SPIR-V (Vulkan), HLSL (DirectX), GLSL, GLSL ES, Metal (MSL), WGSL (WebGPU), CUDA, C++ | MonoGame, KNI, FNA, Godot, Unity |
-
-Vertex, fragment and compute stages. Write in the vocabulary you already know (HLSL, GLSL, Metal, Vulkan or WGSL style); the output target is chosen separately when you compile.
 
 ## Support the project
 
