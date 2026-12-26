@@ -1,6 +1,181 @@
 <p align="center">
-  <img src="assets/Yotsuba%20Hybrid%20Logo.webp" alt="Yotsuba Shader" width="200">
+  <a href="https://learn.yotsubashader.com/en/examples/geode-ancient/"><img src="assets/shaders/geode-ancient.webp" alt="Geode Ancient, with the model before the shader in the corner" width="32%"></a>
+  <a href="https://learn.yotsubashader.com/en/examples/dawn-valkyrie/"><img src="assets/shaders/dawn-valkyrie.webp" alt="Dawn Valkyrie, with the model before the shader in the corner" width="32%"></a>
+  <a href="https://learn.yotsubashader.com/en/examples/cosmic-sphere/"><img src="assets/shaders/cosmic-sphere.webp" alt="Cosmic Sphere, with the model before the shader in the corner" width="32%"></a>
 </p>
+<p align="center">
+  <a href="https://learn.yotsubashader.com/en/examples/abyssal-kraken/"><img src="assets/shaders/abyssal-kraken.webp" alt="Abyssal Kraken, with the model before the shader in the corner" width="32%"></a>
+  <a href="https://learn.yotsubashader.com/en/examples/kintsugi-tiger/"><img src="assets/shaders/kintsugi-tiger.webp" alt="Kintsugi Tiger, with the model before the shader in the corner" width="32%"></a>
+</p>
+
+<p align="center"><sub>In the corner of each image, the same model without the shader. Click an image to build that shader step by step.</sub></p>
+
+<details>
+<summary><b>See 95 more shaders, each with its tutorial</b></summary>
+
+### Creatures
+
+<table>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/abyssal-octopus/"><img src="assets/shaders/abyssal-octopus.webp" alt="" width="150"><br><sub>Abyssal Octopus</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/ashen-colossus/"><img src="assets/shaders/ashen-colossus.webp" alt="" width="150"><br><sub>Ashen Colossus</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/aurora-fox/"><img src="assets/shaders/aurora-fox.webp" alt="" width="150"><br><sub>Aurora Fox</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/blossom-fox/"><img src="assets/shaders/blossom-fox.webp" alt="" width="150"><br><sub>Blossom Fox</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/corrosive-beast/"><img src="assets/shaders/corrosive-beast.webp" alt="" width="150"><br><sub>Corrosive Beast</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/crimson-beast/"><img src="assets/shaders/crimson-beast.webp" alt="" width="150"><br><sub>Crimson Beast</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/crimson-nanoswarm/"><img src="assets/shaders/crimson-nanoswarm.webp" alt="" width="150"><br><sub>Crimson Nanoswarm</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/cursed-tree/"><img src="assets/shaders/cursed-tree.webp" alt="" width="150"><br><sub>Cursed Tree</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/eclipse-tiger/"><img src="assets/shaders/eclipse-tiger.webp" alt="" width="150"><br><sub>Eclipse Tiger</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/event-horizon/"><img src="assets/shaders/event-horizon.webp" alt="" width="150"><br><sub>Event Horizon</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/foxfire-spirit/"><img src="assets/shaders/foxfire-spirit.webp" alt="" width="150"><br><sub>Foxfire Spirit</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/galaxy-fox/"><img src="assets/shaders/galaxy-fox.webp" alt="" width="150"><br><sub>Galaxy Fox</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/ink-tiger/"><img src="assets/shaders/ink-tiger.webp" alt="" width="150"><br><sub>Ink Tiger</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/lava-tiger/"><img src="assets/shaders/lava-tiger.webp" alt="" width="150"><br><sub>Lava Tiger</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/magma-nautilus/"><img src="assets/shaders/magma-nautilus.webp" alt="" width="150"><br><sub>Magma Nautilus</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/mercury-beast/"><img src="assets/shaders/mercury-beast.webp" alt="" width="150"><br><sub>Mercury Beast</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/nebula-tiger/"><img src="assets/shaders/nebula-tiger.webp" alt="" width="150"><br><sub>Nebula Tiger</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/opal-leviathan/"><img src="assets/shaders/opal-leviathan.webp" alt="" width="150"><br><sub>Opal Leviathan</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/permafrost-tiger/"><img src="assets/shaders/permafrost-tiger.webp" alt="" width="150"><br><sub>Permafrost Tiger</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/prism-tiger/"><img src="assets/shaders/prism-tiger.webp" alt="" width="150"><br><sub>Prism Tiger</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/rift-shade/"><img src="assets/shaders/rift-shade.webp" alt="" width="150"><br><sub>Rift Shade</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/silver-moonwolf/"><img src="assets/shaders/silver-moonwolf.webp" alt="" width="150"><br><sub>Silver Moonwolf</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/solar-fenrir/"><img src="assets/shaders/solar-fenrir.webp" alt="" width="150"><br><sub>Solar Fenrir</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/spectral-tiger/"><img src="assets/shaders/spectral-tiger.webp" alt="" width="150"><br><sub>Spectral Tiger</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/storm-wolf/"><img src="assets/shaders/storm-wolf.webp" alt="" width="150"><br><sub>Storm Wolf</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/tempest-beast/"><img src="assets/shaders/tempest-beast.webp" alt="" width="150"><br><sub>Tempest Beast</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/tesla-kraken/"><img src="assets/shaders/tesla-kraken.webp" alt="" width="150"><br><sub>Tesla Kraken</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/threadweave-tiger/"><img src="assets/shaders/threadweave-tiger.webp" alt="" width="150"><br><sub>Threadweave Tiger</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/totem-spirit/"><img src="assets/shaders/totem-spirit.webp" alt="" width="150"><br><sub>Totem Spirit</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/umbral-wolf/"><img src="assets/shaders/umbral-wolf.webp" alt="" width="150"><br><sub>Umbral Wolf</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/witchwood-horror/"><img src="assets/shaders/witchwood-horror.webp" alt="" width="150"><br><sub>Witchwood Horror</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/worldtree-guardian/"><img src="assets/shaders/worldtree-guardian.webp" alt="" width="150"><br><sub>Worldtree Guardian</sub></a></td>
+</tr>
+</table>
+
+### Characters
+
+<table>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/blue-hologram/"><img src="assets/shaders/blue-hologram.webp" alt="" width="150"><br><sub>Blue Hologram</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/comic-heroine/"><img src="assets/shaders/comic-heroine.webp" alt="" width="150"><br><sub>Comic Heroine</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/crimson-lotus/"><img src="assets/shaders/crimson-lotus.webp" alt="" width="150"><br><sub>Crimson Lotus</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/cyber-circuit/"><img src="assets/shaders/cyber-circuit.webp" alt="" width="150"><br><sub>Cyber Circuit</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/ember-berserker/"><img src="assets/shaders/ember-berserker.webp" alt="" width="150"><br><sub>Ember Berserker</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/forge-fury/"><img src="assets/shaders/forge-fury.webp" alt="" width="150"><br><sub>Forge Fury</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/ghost-camo/"><img src="assets/shaders/ghost-camo.webp" alt="" width="150"><br><sub>Ghost Camo</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/gilded-idol/"><img src="assets/shaders/gilded-idol.webp" alt="" width="150"><br><sub>Gilded Idol</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/glacier-warlord/"><img src="assets/shaders/glacier-warlord.webp" alt="" width="150"><br><sub>Glacier Warlord</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/glitch-runner/"><img src="assets/shaders/glitch-runner.webp" alt="" width="150"><br><sub>Glitch Runner</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/havoc-pilot/"><img src="assets/shaders/havoc-pilot.webp" alt="" width="150"><br><sub>Havoc Pilot</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/ice-statue/"><img src="assets/shaders/ice-statue.webp" alt="" width="150"><br><sub>Ice Statue</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/jade-empress/"><img src="assets/shaders/jade-empress.webp" alt="" width="150"><br><sub>Jade Empress</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/moon-empress/"><img src="assets/shaders/moon-empress.webp" alt="" width="150"><br><sub>Moon Empress</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/obsidian-titan/"><img src="assets/shaders/obsidian-titan.webp" alt="" width="150"><br><sub>Obsidian Titan</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/porcelain-dynasty/"><img src="assets/shaders/porcelain-dynasty.webp" alt="" width="150"><br><sub>Porcelain Dynasty</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/spectra-idol/"><img src="assets/shaders/spectra-idol.webp" alt="" width="150"><br><sub>Spectra Idol</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/storm-titan/"><img src="assets/shaders/storm-titan.webp" alt="" width="150"><br><sub>Storm Titan</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/sugar-glass/"><img src="assets/shaders/sugar-glass.webp" alt="" width="150"><br><sub>Sugar Glass</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/thunder-empress/"><img src="assets/shaders/thunder-empress.webp" alt="" width="150"><br><sub>Thunder Empress</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/void-empress/"><img src="assets/shaders/void-empress.webp" alt="" width="150"><br><sub>Void Empress</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/void-guardian/"><img src="assets/shaders/void-guardian.webp" alt="" width="150"><br><sub>Void Guardian</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/winter-warlock/"><img src="assets/shaders/winter-warlock.webp" alt="" width="150"><br><sub>Winter Warlock</sub></a></td>
+</tr>
+</table>
+
+### Fans
+
+<table>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/abyss-fan/"><img src="assets/shaders/abyss-fan.webp" alt="" width="150"><br><sub>Abyss Fan</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/fire-fan/"><img src="assets/shaders/fire-fan.webp" alt="" width="150"><br><sub>Fire Fan</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/frostbloom-fan/"><img src="assets/shaders/frostbloom-fan.webp" alt="" width="150"><br><sub>Frostbloom Fan</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/legendary-weapon/"><img src="assets/shaders/legendary-weapon.webp" alt="" width="150"><br><sub>Legendary Weapon</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/moonsilk-fan/"><img src="assets/shaders/moonsilk-fan.webp" alt="" width="150"><br><sub>Moonsilk Fan</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/peacock-fan/"><img src="assets/shaders/peacock-fan.webp" alt="" width="150"><br><sub>Peacock Fan</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/phoenix-fan/"><img src="assets/shaders/phoenix-fan.webp" alt="" width="150"><br><sub>Phoenix Fan</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/sakura-fan/"><img src="assets/shaders/sakura-fan.webp" alt="" width="150"><br><sub>Sakura Fan</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/thunderclap-fan/"><img src="assets/shaders/thunderclap-fan.webp" alt="" width="150"><br><sub>Thunderclap Fan</sub></a></td>
+</tr>
+</table>
+
+### Bows and staffs
+
+<table>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/blood-moon-staff/"><img src="assets/shaders/blood-moon-staff.webp" alt="" width="150"><br><sub>Blood Moon Staff</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/chrono-staff/"><img src="assets/shaders/chrono-staff.webp" alt="" width="150"><br><sub>Chrono Staff</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/constellation-bow/"><img src="assets/shaders/constellation-bow.webp" alt="" width="150"><br><sub>Constellation Bow</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/dawnbringer-scepter/"><img src="assets/shaders/dawnbringer-scepter.webp" alt="" width="150"><br><sub>Dawnbringer Scepter</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/forest-bow/"><img src="assets/shaders/forest-bow.webp" alt="" width="150"><br><sub>Forest Bow</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/glacial-bow/"><img src="assets/shaders/glacial-bow.webp" alt="" width="150"><br><sub>Glacial Bow</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/hollow-bow/"><img src="assets/shaders/hollow-bow.webp" alt="" width="150"><br><sub>Hollow Bow</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/soulfire-scepter/"><img src="assets/shaders/soulfire-scepter.webp" alt="" width="150"><br><sub>Soulfire Scepter</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/stormstring/"><img src="assets/shaders/stormstring.webp" alt="" width="150"><br><sub>Stormstring</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/sunpiercer-bow/"><img src="assets/shaders/sunpiercer-bow.webp" alt="" width="150"><br><sub>Sunpiercer Bow</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/tidecaller-staff/"><img src="assets/shaders/tidecaller-staff.webp" alt="" width="150"><br><sub>Tidecaller Staff</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/verdant-bow/"><img src="assets/shaders/verdant-bow.webp" alt="" width="150"><br><sub>Verdant Bow</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/void-staff/"><img src="assets/shaders/void-staff.webp" alt="" width="150"><br><sub>Void Staff</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/winterheart-scepter/"><img src="assets/shaders/winterheart-scepter.webp" alt="" width="150"><br><sub>Winterheart Scepter</sub></a></td>
+</tr>
+</table>
+
+### Vehicles and places
+
+<table>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/aether-orrery/"><img src="assets/shaders/aether-orrery.webp" alt="" width="150"><br><sub>Aether Orrery</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/chameleon-racer/"><img src="assets/shaders/chameleon-racer.webp" alt="" width="150"><br><sub>Chameleon Racer</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/ember-hollow/"><img src="assets/shaders/ember-hollow.webp" alt="" width="150"><br><sub>Ember Hollow</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/enchanted-mushrooms/"><img src="assets/shaders/enchanted-mushrooms.webp" alt="" width="150"><br><sub>Enchanted Mushrooms</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/frozen-relic/"><img src="assets/shaders/frozen-relic.webp" alt="" width="150"><br><sub>Frozen Relic</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/gridline-racer/"><img src="assets/shaders/gridline-racer.webp" alt="" width="150"><br><sub>Gridline Racer</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/inferno-hotrod/"><img src="assets/shaders/inferno-hotrod.webp" alt="" width="150"><br><sub>Inferno Hotrod</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/lantern-night/"><img src="assets/shaders/lantern-night.webp" alt="" width="150"><br><sub>Lantern Night</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/liquid-chrome/"><img src="assets/shaders/liquid-chrome.webp" alt="" width="150"><br><sub>Liquid Chrome</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/living-world/"><img src="assets/shaders/living-world.webp" alt="" width="150"><br><sub>Living World</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/mycelium-dream/"><img src="assets/shaders/mycelium-dream.webp" alt="" width="150"><br><sub>Mycelium Dream</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/neon-car/"><img src="assets/shaders/neon-car.webp" alt="" width="150"><br><sub>Neon Car</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/neon-citadel/"><img src="assets/shaders/neon-citadel.webp" alt="" width="150"><br><sub>Neon Citadel</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/neon-hex-racer/"><img src="assets/shaders/neon-hex-racer.webp" alt="" width="150"><br><sub>Neon Hex Racer</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/singularity/"><img src="assets/shaders/singularity.webp" alt="" width="150"><br><sub>Singularity</sub></a></td>
+</tr>
+<tr>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/sun-engine/"><img src="assets/shaders/sun-engine.webp" alt="" width="150"><br><sub>Sun Engine</sub></a></td>
+<td align="center" width="20%"><a href="https://learn.yotsubashader.com/en/examples/winter-kingdom/"><img src="assets/shaders/winter-kingdom.webp" alt="" width="150"><br><sub>Winter Kingdom</sub></a></td>
+</tr>
+</table>
+
+</details>
 
 # YotsubaShader
 
