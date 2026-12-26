@@ -16,6 +16,31 @@
 
 Vertex, fragment and compute stages. Write in the vocabulary you already know (HLSL, GLSL, Metal, Vulkan or WGSL style); the output target is chosen separately when you compile.
 
+## Support the project
+
+YotsubaShader is free and open source under the MIT license. If it saves you time or you want to see it grow, you can support its development with a donation:
+
+- **[GitHub Sponsors](https://github.com/sponsors/KMemphis):** one-time or monthly.
+- **[Ko-fi](https://ko-fi.com/YOUR_USERNAME):** one-time, no GitHub account needed.
+
+Donations help pay for the time spent on the compiler, new targets, engine plugins and documentation. They are entirely optional: every feature stays available to everyone.
+
+Can't donate? Starring the repository, reporting bugs and sharing the project help too.
+
+<details>
+<summary>Versión en español</summary>
+
+YotsubaShader es gratuito y de código abierto bajo la licencia MIT. Si te ahorra tiempo o quieres verlo crecer, puedes apoyar su desarrollo con una donación:
+
+- **[GitHub Sponsors](https://github.com/sponsors/KMemphis):** única o mensual.
+- **[Ko-fi](https://ko-fi.com/YOUR_USERNAME):** única, sin necesidad de una cuenta de GitHub.
+
+Las donaciones ayudan a costear el tiempo dedicado al compilador, los nuevos targets, los plugins para engines y la documentación. Son totalmente opcionales: todas las funciones seguirán disponibles para todos.
+
+¿No puedes donar? Darle una estrella al repositorio, reportar errores y compartir el proyecto también ayuda.
+
+</details>
+
 ## Example
 
 The same shader written in two styles. Both compile to any target.
