@@ -367,8 +367,9 @@ This writes `YotsubaShader.g.cs` next to the `.csproj`. Every shader class gets 
 ```csharp
 using YotsubaShader;
 using YotsubaShader.Language;
+using MyShaders;
 
-var gradient = new MyShaders.Gradient();
+var gradient = new Gradient();
 
 byte[] spirv = gradient.ToSpirV();                    // Vulkan
 string vertex = gradient.ToGlsl(Stage.Vertex);        // OpenGL
