@@ -1803,11 +1803,9 @@ public class ShaderProcessor
         Dictionary<ISymbol, Storage> inputs,
         Compilation compilation)
     {
-        foreach (ISymbol member in shaderType.GetMembers())
+        foreach (ISymbol member in YotsubaShader.Rules.ShaderSymbols.DataMembers(shaderType))
         {
-            if (member.IsStatic || member.IsImplicitlyDeclared) continue;
-            if (member is not (IFieldSymbol or IPropertySymbol)) continue;
-
+            if (member.IsStatic) continue;
             StorageKind kind = GetStorageKind(member, compilation);
 
             // T[], List<T>, ImmutableArray<T>, ImmutableList<T> como campo del shader: un storage buffer.

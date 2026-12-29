@@ -93,11 +93,11 @@ public sealed partial class McpApi(McpData data)
         }
 
         string markdown = CodeFence().Replace(doc.Markdown, match =>
-            match.Groups["style"].Value == wanted ? match.Value : "");
+            NormalizeStyle(match.Groups["style"].Value) == wanted ? match.Value : "");
         return doc with
         {
             Markdown = markdown,
-            Blocks = doc.Blocks.Where(b => b.Style is null || b.Style == wanted).ToList(),
+            Blocks = doc.Blocks.Where(b => b.Style is null || NormalizeStyle(b.Style) == wanted).ToList(),
         };
     }
 
