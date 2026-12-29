@@ -142,6 +142,28 @@ internal static class ShaderSymbols
     public static IEnumerable<IMethodSymbol> EntryPoints(INamedTypeSymbol type) =>
         type.GetMembers().OfType<IMethodSymbol>().Where(IsEntryPoint);
 
+    /// <summary>
+    /// Campos y propiedades del shader, incluidos los heredados de clases base, también de otros proyectos y de DLL.
+    /// Primero los de la base más lejana. Si un nombre se repite, gana el de la clase más derivada.
+    /// </summary>
+    public static IEnumerable<ISymbol> DataMembers(INamedTypeSymbol shader)
+    {
+        var chain = new Stack<INamedTypeSymbol>();
+        for (INamedTypeSymbol? type = shader; type is not null && type.SpecialType != SpecialType.System_Object; type = type.BaseType)
+        {
+            chain.Push(type);
+        }
+
+        var members = chain.SelectMany(type => type.GetMembers())
+            .Where(member => member is IFieldSymbol or IPropertySymbol && !member.IsImplicitlyDeclared)
+            .Where(member => member.Locations.Any(l => l.IsInSource) || GetConceptAttributes(member).Count > 0)
+            .ToList();
+        var winners = new Dictionary<string, ISymbol>();
+        foreach (ISymbol member in members) winners[member.Name] = member;
+
+        return members.Where(member => SymbolEqualityComparer.Default.Equals(winners[member.Name], member));
+    }
+    
     /// <summary>Los atributos de YotsubaShader de un símbolo con sus conceptos y argumentos.</summary>
     public static IReadOnlyList<ConceptAttribute> GetConceptAttributes(ISymbol symbol) =>
         GetConceptAttributes(symbol.GetAttributes());

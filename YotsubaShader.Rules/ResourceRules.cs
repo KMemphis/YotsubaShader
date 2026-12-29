@@ -92,9 +92,10 @@ internal static class ResourceRules
         var bindings = new Dictionary<(int Set, int Binding), ISymbol>();
         int textures = 0, samplers = 0, buffers = 0;
 
-        foreach (ISymbol member in shader.GetMembers())
+        foreach (ISymbol member in ShaderSymbols.DataMembers(shader))
         {
-            if (member.IsImplicitlyDeclared) continue;
+            // Un campo normal en una clase base no es un recurso: no se informa, como hasta ahora.
+            bool inherited = !SymbolEqualityComparer.Default.Equals(member.ContainingType, shader);
 
             ITypeSymbol? type = member switch
             {
@@ -112,6 +113,8 @@ internal static class ResourceRules
 
             if (kind == ResourceKind.None)
             {
+                if (inherited) continue;
+
                 // Un campo con semántica o built-in ([POSITION], [SV_Position]...) es una entrada del stage que lo lee.
                 if (attributes.Any(a => a.Is(Concepts.Location) || a.Is(Concepts.UserSemantic) || BuiltInTable.IsBuiltIn(a)))
                 {

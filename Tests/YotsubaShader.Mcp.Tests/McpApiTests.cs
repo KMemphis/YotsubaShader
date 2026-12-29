@@ -81,6 +81,14 @@ public class McpApiTests
     }
 
     [Fact]
+    public void GetDoc_keeps_the_tabs_that_use_the_alias_of_the_style()
+    {
+        DocPage only = Api.GetDoc("inheritance", "en", "vulkan")!;
+        Assert.Contains("style=spirv", only.Markdown);
+        Assert.DoesNotContain("style=glsl", only.Markdown);
+    }
+
+    [Fact]
     public void Search_examples_respects_the_style_filter()
     {
         var hits = Api.SearchExamples("plasma", "glsl");
