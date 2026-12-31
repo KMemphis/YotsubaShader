@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo/Yotsuba_Shader_logo.png" alt="Yotsuba Shader" width="240">
+  <img src="assets/logo/Yotsuba_Shader_logo.png" alt="Yotsuba Shader" width="100%">
 </p>
 
 # YotsubaShader
