@@ -1,8 +1,8 @@
-# YotsubaShader
-
 <p align="center">
   <img src="assets/Yotsuba%20Hybrid%20Logo.webp" alt="Yotsuba Shader" width="240">
 </p>
+
+# YotsubaShader
 
 **Write shaders in C# and compile them to the backend you need.**
 
