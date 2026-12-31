@@ -2,8 +2,6 @@
   <img src="assets/logo/Yotsuba_Shader_logo.png" alt="Yotsuba Shader" width="100%">
 </p>
 
-# YotsubaShader
-
 **Write shaders in C# and compile them to the backend you need.**
 
 [Website](https://yotsubashader.com) · [Documentation](https://learn.yotsubashader.com) · [Playground](https://yotsubashader.com/playground/) · [Releases](https://github.com/KMemphis/YotsubaShader/releases)
